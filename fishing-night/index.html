@@ -49,6 +49,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#3fbf55}
 .c3{font:12px/1.6 'GalmuriMono11',monospace;color:#8b8577;margin-top:6px}
 .go2{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);pointer-events:auto;min-width:180px;min-height:48px;border:1px solid rgba(233,227,214,.35);border-radius:24px;background:transparent;color:#e9e3d6;font:15px 'Galmuri11',sans-serif}
 @keyframes fade{from{opacity:0}}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .hide{display:none!important}
 </style>
 </head>
@@ -80,8 +81,13 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#3fbf55}
   <div class="lab2">채비</div>
   <div class="rigs" id="rigs"></div>
   <div class="fishline" id="rigFish"></div>
-  <label><input type="checkbox" id="optVoice" checked> 음성 안내 (처음엔 켜두기)</label>
-  <label><input type="checkbox" id="optDbg"> 테스트용 수치 보기</label>
+  <div class="lab2">설정</div>
+  <div class="opts">
+    <label><input type="checkbox" id="optVoice" checked> 음성 안내</label>
+    <label><input type="checkbox" id="optVib" checked> 진동</label>
+    <label><input type="checkbox" id="optSfx" checked> 효과음</label>
+    <label><input type="checkbox" id="optDbg"> 테스트 수치</label>
+  </div>
   <button class="go" id="go">이어폰 끼고 시작</button>
   <div class="note">안드로이드 크롬 · 무음 해제 · 진동 켜기</div>
   <div id="log"></div>
@@ -142,13 +148,13 @@ const fishCm=f=>Math.round(Math.cbrt(f.kg*1000/.012)*FD[f.n].lf);
 const VS={light:[.08,.2],mid:[.3,.6],big:[.6,1],legend:[1,1]};
 let rig=RIGS[0];
 const MAXD=70;
-let voiceOn=true,dbgOn=false;
+let voiceOn=true,dbgOn=false,vibOn=true,sfxOn=true;
 
 // ===== 소리 =====
 let AC,master,noiseBuf,dragOsc,dragGain,dragPan,creakOsc,creakGain,motorOsc,motorGain;
 function initAudio(){
   AC=new (window.AudioContext||window.webkitAudioContext)();
-  master=AC.createGain();master.gain.value=.9;master.connect(AC.destination);
+  master=AC.createGain();master.gain.value=sfxOn?.9:0;master.connect(AC.destination);
   noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=noiseBuf.getChannelData(0);
   let b=0;for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   // 밤 물소리
@@ -205,8 +211,8 @@ function speak(s,force){$('state').textContent=s;if(!voiceOn||!('speechSynthesis
 let vibLevel=0,vibHold=0;
 function felt(ms,vs){if(vs>=.85)return[ms];const on=Math.max(3,Math.round(22*vs)),off=Math.max(4,Math.round(24*(1-vs))),out=[];let t=0;while(t<ms){out.push(on,off);t+=on+off}return out}
 function vibScaled(pat,vs,hold){let out=[];pat.forEach((d,i)=>{if(i%2===0){const f=felt(d,vs);if(out.length%2===1)out.push(0);out=out.concat(f);if(out.length%2===0)out.pop()}else{if(out.length%2===0)out[out.length-1]+=d;else out.push(d)}});vib(out,hold)}
-function vib(p,hold){try{navigator.vibrate(p)}catch(_){}vibHold=now()+(hold||0)}
-setInterval(()=>{if(now()<vibHold)return;const ms=Math.round(vibLevel*46);if(ms>=4)try{navigator.vibrate(ms)}catch(_){}},50);
+function vib(p,hold){if(!vibOn)return;try{navigator.vibrate(p)}catch(_){}vibHold=now()+(hold||0)}
+setInterval(()=>{if(!vibOn||now()<vibHold)return;const ms=Math.round(vibLevel*46);if(ms>=4)try{navigator.vibrate(ms)}catch(_){}},50);
 
 // ===== 센서 =====
 let samples=[],holding=false,pendingRel=0,firstReady=true;
@@ -247,6 +253,15 @@ function showLog(){const L=loadLog(),el=$('log');el.textContent='';const ks=FISH
   const h=document.createElement('div');h.textContent='최고 기록';el.appendChild(h);
   ks.forEach(f=>{const d=document.createElement('div'),a=document.createElement('span'),b=document.createElement('span');a.textContent=f.n;b.textContent=L[f.n].toFixed(2)+'kg';d.append(a,b);el.appendChild(d)})}
 showLog();
+// 설정: 바꾸면 바로 적용되고 다음에도 기억해요
+const OPTS=['optVoice','optVib','optSfx','optDbg'];
+try{const o=JSON.parse(localStorage.getItem('fn-opts')||'{}');OPTS.forEach(k=>{if(k in o)$(k).checked=o[k]})}catch(_){}
+function readOpts(){voiceOn=$('optVoice').checked;vibOn=$('optVib').checked;sfxOn=$('optSfx').checked;dbgOn=$('optDbg').checked;
+  if(!vibOn)try{navigator.vibrate(0)}catch(_){}
+  if(!voiceOn)try{speechSynthesis.cancel()}catch(_){}
+  if(master)master.gain.value=sfxOn?.9:0;
+  try{const o={};OPTS.forEach(k=>o[k]=$(k).checked);localStorage.setItem('fn-opts',JSON.stringify(o))}catch(_){}}
+OPTS.forEach(k=>$(k).addEventListener('change',readOpts));readOpts();
 function renderRigs(){const el=$('rigs');el.textContent='';for(const r of RIGS){const b=document.createElement('button');b.type='button';b.setAttribute('aria-pressed',r===rig);
   b.append(r.n);const sm=document.createElement('small');sm.textContent='최대 '+r.max+'m';b.appendChild(sm);
   b.onclick=()=>{rig=r;try{localStorage.setItem('sonmat-rig',r.id)}catch(_){}renderRigs()};el.appendChild(b)}
@@ -283,7 +298,7 @@ function end(ok,title){
   else{sSnap();vib(500,600);speak(title,true);show(title,3000,true)}}
 
 $('go').onclick=async()=>{
-  voiceOn=$('optVoice').checked;dbgOn=$('optDbg').checked;
+  readOpts();
   try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission();
       if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(_){}
   initAudio();preloadPhotos();

@@ -75,7 +75,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#3fbf55}
     <div><dt>챔질</dt><dd>톡톡은 무시, 부르르 오면 위로 채기</dd></div>
     <div><dt>루어</dt><dd>감다가 멈추거나 툭 채서 유혹</dd></div>
     <div><dt>버티기</dt><dd>드랙 "지이익" 반대쪽으로 대 돌리기</dd></div>
-    <div><dt>릴링</dt><dd>누르면 감김, 떨림이 세면 떼기</dd></div>
+    <div><dt>릴링</dt><dd>누르면 감김, 물고기가 날뛰면 떼기</dd></div>
     <div><dt>랜딩</dt><dd>발밑에서 첨벙대면 위로 들어올리기</dd></div>
   </dl>
   <div class="lab2">채비</div>
@@ -181,9 +181,13 @@ function initAudio(){
   const cl=AC.createBiquadFilter();cl.type='lowpass';cl.frequency.value=700;
   creakGain=AC.createGain();creakGain.gain.value=0;creakOsc.connect(cl).connect(creakGain).connect(master);creakOsc.start();
   // 전동릴 모터 (위이잉)
-  motorOsc=AC.createOscillator();motorOsc.type='sawtooth';motorOsc.frequency.value=150;
-  const ml=AC.createBiquadFilter();ml.type='lowpass';ml.frequency.value=900;ml.Q.value=4;
-  motorGain=AC.createGain();motorGain.gain.value=0;motorOsc.connect(ml).connect(motorGain).connect(master);motorOsc.start();
+  // 전동릴 모터: 높은 '위이잉' + 기어 맞물리는 '지르르' 떨림. 물고기가 무거우면 회전이 느려지며 음이 내려가요
+  motorOsc=AC.createOscillator();motorOsc.type='sawtooth';motorOsc.frequency.value=300;
+  const mb=AC.createBiquadFilter();mb.type='bandpass';mb.frequency.value=1500;mb.Q.value=1.1;
+  const gearOsc=AC.createOscillator();gearOsc.type='square';gearOsc.frequency.value=38;const gearAmt=AC.createGain();gearAmt.gain.value=.35;
+  const motorAm=AC.createGain();motorAm.gain.value=.65;gearOsc.connect(gearAmt).connect(motorAm.gain);
+  motorGain=AC.createGain();motorGain.gain.value=0;motorOsc.connect(mb).connect(motorAm).connect(motorGain).connect(master);motorOsc.start();gearOsc.start();
+  motorOsc.gear=gearOsc;
   // 풀벌레
 }
 function burst({dur=.2,f=1000,f2=0,type='bandpass',q=1,g=.5,pan=0,at=0}){
@@ -240,7 +244,7 @@ function calibrate(){base={a:alpha,b:beta,g:gamma}}
 let pts=[],lastAng=null,spin=0,reelSpeed=0,clickAcc=0;
 const pad=$('pad');
 function grab(){holding=true;pendingRel=0;
-  if(state==='landed'&&!land.lit&&now()-land.t0>900){land.lit=now();banner=null;burst({dur:.04,f:3000,type:'highpass',g:.35});vib(20);setTimeout(showDex,1250);return}if(state==='ready'&&AC){burst({dur:.03,f:2500,type:'highpass',g:.2});vib(15)}if(!sensorOK&&(state==='bite'||state==='land'))peak=26}
+  if(state==='landed'&&!land.lit&&now()-land.t0>900){land.lit=now();banner=null;burst({dur:.04,f:3000,type:'highpass',g:.35});setTimeout(showDex,1250);return}if(state==='ready'&&AC){burst({dur:.03,f:2500,type:'highpass',g:.2})}if(!sensorOK&&(state==='bite'||state==='land'))peak=26}
 function letGo(){if(holding&&state==='ready')pendingRel=now();holding=false}
 pad.addEventListener('touchstart',e=>{e.preventDefault();pts=[];lastAng=null;grab()},{passive:false});
 pad.addEventListener('touchmove',e=>{e.preventDefault();const t=e.touches[0];pts.push({x:t.clientX,y:t.clientY});if(pts.length>24)pts.shift();
@@ -285,7 +289,7 @@ function pickFish(){
   let r=Math.random()*w.reduce((a,b)=>a+b),i=0;while((r-=w[i])>0)i++;
   const s=pool[i],fr=Math.random()**1.6,kg=s.kg[0]+fr*(s.kg[1]-s.kg[0]),v=VS[s.c];
   return{n:s.n,kg,vs:v[0]+fr*(v[1]-v[0]),power:s.p*(.85+.3*fr),st:1,dir:0,x:0,t:1,burst:0}}
-let pauseT=0,jerkT=0,actT=0,firstLure=true,land=null,dragAcc=0,creakT=0;
+let pauseT=0,jerkT=0,actT=0,firstLure=true,land=null,dragAcc=0,creakT=0,shakeT=0;
 function startBite(win){state='bite';timer=win;castD=dist;fish=pickFish();if(AC)setLoop(motorGain,0);show('입질! ↑ 채세요',win*1000,false,true);vibScaled([350,60,250],fish.vs,700);tone({f:180,f2:90,dur:.3,g:.12})}
 function castFail(msg){state='pause';timer=2;speak(msg,true)}
 function judgeCast(tr){
@@ -298,13 +302,13 @@ function judgeCast(tr){
   const q=clamp(1-Math.abs(off+.01)/.11,.35,1);castD=clamp(mx.m*1.6*q*rig.max/55,5,rig.max);dist=castD;sWhoosh();const fly=sCast(castD);flight={t0:now(),dur:fly*1000,kind:'ok',d:castD};kick=now();
   if(rig.lure){state='retrieve';timer=fly+rig.sink;pauseT=0;jerkT=0;nib=timer+2+Math.random()*3;
     if(firstLure){setTimeout(()=>speak('누르면 감겨요. 감다가 멈추거나 대를 채면 입질이 와요',true),fly*1000+300);firstLure=false}}
-  else{state='wait';timer=fly+2.5+Math.random()*6;nib=fly+.8+Math.random()*1.5}vib(30);$('state').textContent=Math.round(castD)+'m'+(q>.85?' · 완벽':'')}
+  else{state='wait';timer=fly+2.5+Math.random()*6;nib=fly+.8+Math.random()*1.5}$('state').textContent=Math.round(castD)+'m'+(q>.85?' · 완벽':'')}
 function silence(){vibLevel=0;if(AC){setLoop(dragGain,0);setLoop(creakGain,0);setLoop(motorGain,0)}}
 function ready(){state='ready';silence();fish=null;calibrate();samples=[];pendingRel=0;speak(firstReady?'화면을 누른 채 휘두르고, 던지는 순간 손을 떼세요':'던지세요',true);firstReady=false}
 function end(ok,title){
   state='pause';timer=4.5;silence();
-  if(ok){const pk=loadPhoto(FD[fish.n]);land={pk,t0:now(),lit:0,info:saveCatch(fish),flap:.4,dist:castD};state='landed';sWin();vib([80,50,80,50,250],600);speak('잡았다! 화면을 눌러 라이트를 켜세요',true);setTimeout(()=>{if(state==='landed'&&!land.lit)show('탭해서 라이트 켜기',60000,true)},900);return}
-  else{sSnap();vib(500,600);speak(title,true);show(title,3000,true)}}
+  if(ok){const pk=loadPhoto(FD[fish.n]);land={pk,t0:now(),lit:0,info:saveCatch(fish),flap:.4,dist:castD};state='landed';sWin();speak('잡았다! 화면을 눌러 라이트를 켜세요',true);setTimeout(()=>{if(state==='landed'&&!land.lit)show('탭해서 라이트 켜기',60000,true)},900);return}
+  else{sSnap();try{navigator.vibrate(0)}catch(_){}speak(title,true);show(title,3000,true)}}
 
 $('go').onclick=async()=>{
   readOpts();
@@ -314,7 +318,7 @@ $('go').onclick=async()=>{
   try{await document.documentElement.requestFullscreen()}catch(_){}
   try{wake=await navigator.wakeLock.request('screen')}catch(_){}
   $('start').classList.add('hide');$('quit').style.display='block';$('dbg').style.display=dbgOn?'block':'none';
-  vib(40);setTimeout(ready,600)};
+  setTimeout(ready,600)};
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&state!=='idle')try{wake=await navigator.wakeLock.request('screen')}catch(_){}});
 $('quit').onclick=()=>{$('dex').classList.add('hide');state='idle';silence();try{speechSynthesis.cancel()}catch(_){}
   try{document.exitFullscreen()}catch(_){}$('quit').style.display='none';$('dbg').style.display='none';$('state').textContent='';showLog();$('start').classList.remove('hide')};
@@ -326,7 +330,7 @@ function step(dt){
   if(state==='ready'){peak=0;
     if(pendingRel&&now()-pendingRel>250){const tr=pendingRel;pendingRel=0;judgeCast(tr)}
     else if(holding){let mx=null;for(const s of samples)if(!mx||s.m>mx.m)mx=s;
-      if(mx&&mx.m>15&&now()-mx.t>600){samples=[];sWhoosh();kick=now();vib(200,250);castFail('줄을 안 놓았어요')}}}
+      if(mx&&mx.m>15&&now()-mx.t>600){samples=[];sWhoosh();kick=now();castFail('줄을 안 놓았어요')}}}
   else if(state==='wait'){
     nib-=dt;if(nib<=0){vib(18);sTick(dist);show('톡… 아직 아니에요',500,true);nib=.6+Math.random()*1.8}
     if(swing(13)){state='pause';timer=2.2;speak('너무 빨랐어요',true);return}
@@ -336,21 +340,21 @@ function step(dt){
     if(timer>0){if(timer<rig.sink&&Math.random()<.03*dt)startBite(1.3);peak=0}   // 비행·폴링 (폴링 중 입질도 가끔)
     else{
       if(holding){dist-=rig.spd*dt;pauseT=0}else pauseT+=dt;
+      setLoop(motorGain,holding?.07:0,.04);motorOsc.frequency.setTargetAtTime(rig.id==='jig'?330:290,AC.currentTime,.08);
       if(swing(13)){jerkT=1.2;burst({dur:.08,f:1500,f2:600,g:.15})}   // 저킹
       jerkT=Math.max(0,jerkT-dt);
-      if(holding&&rig.id==='jig'){actT-=dt;if(actT<=0){actT=.25;vib(4)}}   // 메탈지그 액션이 손에 느껴짐
       nib-=dt;if(nib<=0){vib(8);sTick(dist);show('톡…',400,true);nib=2+Math.random()*4}
       let rate=holding?.07:(pauseT<2.5?.06:.01);if(jerkT>0)rate*=2.5;
       if(Math.random()<rate*dt)startBite(1.3);
       else if(dist<=3){setLoop(motorGain,0);state='pause';timer=1.6;speak('회수. 다시 던지세요',true);show('회수',1500,true)}}}
   else if(state==='bite'){
-    if(swing(12)){state='fight';calibrate();T=.5;over=slack=0;fightT=0;splashT=.4;prevDist=dist;sWhoosh();vib(90,120);speak('걸었다!',true);show('걸었다!',1200)}
+    if(swing(12)){state='fight';calibrate();T=.5;over=slack=0;fightT=0;splashT=.4;prevDist=dist;sWhoosh();vibScaled([70,40,50,40,40],fish.vs,250);shakeT=.4;speak('걸었다!',true);show('걸었다!',1200)}
     else if(timer<=0){state='pause';timer=2.2;speak('놓쳤어요',true);show('놓쳤어요',1800,true)}}
   else if(state==='pause'){peak=0;if(timer<=0)ready()}
   else if(state==='fight'||state==='land'){
     fightT+=dt;const f=fish;
     f.t-=dt;if(f.t<=0){f.dir=Math.random()*2-1;f.t=1.4+Math.random()*2.4;
-      if(Math.random()<.35*f.st+.05){f.burst=1;vibScaled([60,50,60,50,60,50,60],f.vs,400)}}
+      if(Math.random()<.35*f.st+.05){f.burst=1;vibScaled([60,40,60,40,60,40,60,40,60],f.vs,500)}else vibScaled([55],f.vs*(.5+.5*f.st),90)}
     f.burst=Math.max(0,f.burst-dt*.7);f.x+=(f.dir-f.x)*dt*.9;
     const pull=f.power*(.3+.7*f.st)*(1+f.burst*.9);
     const err=Math.abs(rodX+f.x)/2,L=Math.max(0,lift),r=clamp(reelSpeed/1.6,0,1.3);
@@ -365,13 +369,17 @@ function step(dt){
     const out=Math.max(0,(dist-prevDist)/dt);prevDist=dist;
     dragAcc+=out*dt*34;let nClick=0;while(dragAcc>=1&&nClick<6){dragAcc-=1;const at=nClick*.004;burst({dur:.018,f:3800,type:'bandpass',q:2,g:.55,pan:f.x*.85,at});burst({dur:.012,f:1500,type:'bandpass',q:3,g:.25,pan:f.x*.85,at});nClick++}
     setLoop(dragGain,out>.25?clamp(out/2.5,0,1)*.22:0);dragOsc.frequency.setTargetAtTime(30+out*34,AC.currentTime,.05);dragPan.pan.setTargetAtTime(clamp(f.x*.85,-1,1),AC.currentTime,.08);
-    vibLevel=clamp((T-.2)/.85,0,1)*f.vs;
+    setLoop(motorGain,reelSpeed>.2?.09:0,.04);motorOsc.frequency.setTargetAtTime(310-clamp(T,0,1.1)*120*f.vs,AC.currentTime,.08);motorOsc.gear.frequency.setTargetAtTime(40-clamp(T,0,1.1)*14,AC.currentTime,.08);
+    // 진동은 오직 물고기의 움직임: 힘이 남을수록 자주·세게 머리를 흔들고, 지치면 뜸해져요
+    shakeT-=dt;if(shakeT<=0){const vig=f.st*(1+f.burst)+(state==='land'?.6:0);
+      if(vig>.06)vibScaled(f.burst>.4?[40,30,40,30,40]:[28+18*f.st],f.vs*clamp(.3+.7*f.st+.3*f.burst,0,1),f.burst>.4?220:60);
+      shakeT=clamp(1.2-vig*.85,.16,1.3)+Math.random()*.3}
     splashT-=dt;if(splashT<=0){if(f.burst>.3||state==='land'||Math.random()<.25)sSplash(f.x,dist,f.burst>.6);splashT=f.burst>.3||state==='land'?.35+Math.random()*.3:1.2+Math.random()*1.5}
     if(over>.35)return end(false,'줄이 끊어졌어요');
     if(slack>2.6)return end(false,'바늘이 빠졌어요');
     if(dist>MAXD)return end(false,'줄이 다 풀렸어요');
     if(state==='fight'){
-      if(dist<3){dist=3;state='land';timer=3;vib([90,50,90,50,90],400);speak('들어올려!',true);show('↑ 들어올려!',3000,false,true)}
+      if(dist<3){dist=3;state='land';timer=3;speak('들어올려!',true);show('↑ 들어올려!',3000,false,true)}
       else{hintT-=dt;if(hintT<=0&&voiceOn){hintT=3;
         if(f.burst>.5)speak('손 떼요');else if(err>.5)speak(f.x>0?'왼쪽으로':'오른쪽으로');else if(T<.25)speak('감아요')}}}
     else{dist=3;

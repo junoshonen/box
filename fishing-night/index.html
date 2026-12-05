@@ -73,7 +73,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#3fbf55}
     <div><dt>캐스팅</dt><dd>누른 채 휘두르다 던지는 순간 손 떼기</dd></div>
     <div><dt>챔질</dt><dd>톡톡은 무시, 부르르 오면 위로 채기</dd></div>
     <div><dt>루어</dt><dd>감다가 멈추거나 툭 채서 유혹</dd></div>
-    <div><dt>버티기</dt><dd>드랙 소리 반대쪽으로 대 돌리기</dd></div>
+    <div><dt>버티기</dt><dd>드랙 "지이익" 반대쪽으로 대 돌리기</dd></div>
     <div><dt>릴링</dt><dd>누르면 감김, 떨림이 세면 떼기</dd></div>
     <div><dt>랜딩</dt><dd>발밑에서 첨벙대면 위로 들어올리기</dd></div>
   </dl>
@@ -157,8 +157,8 @@ function initAudio(){
   const lfo=AC.createOscillator();lfo.frequency.value=.13;const lg=AC.createGain();lg.gain.value=.07;lfo.connect(lg).connect(ag.gain);lfo.start();
   const lfo2=AC.createOscillator();lfo2.frequency.value=.13;const lg2=AC.createGain();lg2.gain.value=350;lfo2.connect(lg2).connect(lp.frequency);lfo2.start();
   // 드랙 (지이잉)
-  dragOsc=AC.createOscillator();dragOsc.type='sawtooth';dragOsc.frequency.value=50;
-  const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=3200;bp.Q.value=1.5;
+  dragOsc=AC.createOscillator();dragOsc.type='square';dragOsc.frequency.value=50;
+  const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2600;bp.Q.value=.8;
   dragGain=AC.createGain();dragGain.gain.value=0;dragPan=AC.createStereoPanner();
   dragOsc.connect(bp).connect(dragGain).connect(dragPan).connect(master);dragOsc.start();
   // 낚싯대 휘는 소리 (끼이익)
@@ -261,7 +261,7 @@ function pickFish(){
   let r=Math.random()*w.reduce((a,b)=>a+b),i=0;while((r-=w[i])>0)i++;
   const s=pool[i],fr=Math.random()**1.6,kg=s.kg[0]+fr*(s.kg[1]-s.kg[0]),v=VS[s.c];
   return{n:s.n,kg,vs:v[0]+fr*(v[1]-v[0]),power:s.p*(.85+.3*fr),st:1,dir:0,x:0,t:1,burst:0}}
-let pauseT=0,jerkT=0,actT=0,firstLure=true,land=null;
+let pauseT=0,jerkT=0,actT=0,firstLure=true,land=null,dragAcc=0;
 function startBite(win){state='bite';timer=win;castD=dist;fish=pickFish();if(AC)setLoop(motorGain,0);show('입질! ↑ 채세요',win*1000,false,true);vibScaled([350,60,250],fish.vs,700);tone({f:180,f2:90,dur:.3,g:.12})}
 function castFail(msg){state='pause';timer=2;speak(msg,true)}
 function judgeCast(tr){
@@ -312,7 +312,6 @@ function step(dt){
     if(timer>0){if(timer<rig.sink&&Math.random()<.03*dt)startBite(1.3);peak=0}   // 비행·폴링 (폴링 중 입질도 가끔)
     else{
       if(holding){dist-=rig.spd*dt;pauseT=0}else pauseT+=dt;
-      setLoop(motorGain,holding?.05:0,.03);motorOsc.frequency.setTargetAtTime(190,AC.currentTime,.05);
       if(swing(13)){jerkT=1.2;burst({dur:.08,f:1500,f2:600,g:.15})}   // 저킹
       jerkT=Math.max(0,jerkT-dt);
       if(holding&&rig.id==='jig'){actT-=dt;if(actT<=0){actT=.25;vib(4)}}   // 메탈지그 액션이 손에 느껴짐
@@ -340,9 +339,9 @@ function step(dt){
     over=T>1?over+dt:0;slack=T<.15?slack+dt:0;
     // 소리·진동 갱신
     const out=Math.max(0,(dist-prevDist)/dt);prevDist=dist;
-    setLoop(dragGain,clamp(out/3,0,1)*.45);dragOsc.frequency.setTargetAtTime(35+out*22,AC.currentTime,.05);dragPan.pan.setTargetAtTime(clamp(f.x,-1,1),AC.currentTime,.08);
+    dragAcc+=out*dt*34;let nClick=0;while(dragAcc>=1&&nClick<6){dragAcc-=1;const at=nClick*.004;burst({dur:.018,f:3800,type:'bandpass',q:2,g:.55,pan:f.x*.85,at});burst({dur:.012,f:1500,type:'bandpass',q:3,g:.25,pan:f.x*.85,at});nClick++}
+    setLoop(dragGain,out>.25?clamp(out/2.5,0,1)*.22:0);dragOsc.frequency.setTargetAtTime(30+out*34,AC.currentTime,.05);dragPan.pan.setTargetAtTime(clamp(f.x*.85,-1,1),AC.currentTime,.08);
     setLoop(creakGain,T>.8?clamp((T-.8)*.5,0,.12):0);creakOsc.frequency.setTargetAtTime(60+T*50+Math.sin(fightT*9)*8,AC.currentTime,.05);
-    setLoop(motorGain,reelSpeed>.15?.11*reelSpeed/1.6:0,.03);motorOsc.frequency.setTargetAtTime(170-clamp(T,0,1.1)*70+Math.random()*4,AC.currentTime,.05);
     vibLevel=clamp((T-.2)/.85,0,1)*f.vs;
     splashT-=dt;if(splashT<=0){if(f.burst>.3||state==='land'||Math.random()<.25)sSplash(f.x,dist,f.burst>.6);splashT=f.burst>.3||state==='land'?.35+Math.random()*.3:1.2+Math.random()*1.5}
     if(over>.35)return end(false,'줄이 끊어졌어요');

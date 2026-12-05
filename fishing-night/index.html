@@ -365,8 +365,6 @@ function step(dt){
     const out=Math.max(0,(dist-prevDist)/dt);prevDist=dist;
     dragAcc+=out*dt*34;let nClick=0;while(dragAcc>=1&&nClick<6){dragAcc-=1;const at=nClick*.004;burst({dur:.018,f:3800,type:'bandpass',q:2,g:.55,pan:f.x*.85,at});burst({dur:.012,f:1500,type:'bandpass',q:3,g:.25,pan:f.x*.85,at});nClick++}
     setLoop(dragGain,out>.25?clamp(out/2.5,0,1)*.22:0);dragOsc.frequency.setTargetAtTime(30+out*34,AC.currentTime,.05);dragPan.pan.setTargetAtTime(clamp(f.x*.85,-1,1),AC.currentTime,.08);
-    // 텐션이 높으면 낚싯대가 '끽, 끽' 휘는 소리 (높을수록 자주)
-    creakT-=dt;if(T>.82&&creakT<=0){const k=clamp((T-.82)/.25,0,1);burst({dur:.07,f:900+Math.random()*500,f2:1300,q:9,g:.08+.18*k});creakT=.55-.4*k+Math.random()*.15}
     vibLevel=clamp((T-.2)/.85,0,1)*f.vs;
     splashT-=dt;if(splashT<=0){if(f.burst>.3||state==='land'||Math.random()<.25)sSplash(f.x,dist,f.burst>.6);splashT=f.burst>.3||state==='land'?.35+Math.random()*.3:1.2+Math.random()*1.5}
     if(over>.35)return end(false,'줄이 끊어졌어요');

@@ -157,11 +157,20 @@ function initAudio(){
   master=AC.createGain();master.gain.value=sfxOn?.9:0;master.connect(AC.destination);
   noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=noiseBuf.getChannelData(0);
   let b=0;for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-  // 밤 물소리
-  const amb=AC.createBufferSource();amb.buffer=noiseBuf;amb.loop=true;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=350;
-  const ag=AC.createGain();ag.gain.value=.09;amb.connect(lp).connect(ag).connect(master);amb.start();lp.frequency.value=600;
-  const lfo=AC.createOscillator();lfo.frequency.value=.13;const lg=AC.createGain();lg.gain.value=.07;lfo.connect(lg).connect(ag.gain);lfo.start();
-  const lfo2=AC.createOscillator();lfo2.frequency.value=.13;const lg2=AC.createGain();lg2.gain.value=350;lfo2.connect(lg2).connect(lp.frequency);lfo2.start();
+  // 밤바다: 멀리서 낮게 깔리는 바다 소리 + 불규칙하게 밀려와 부서지는 파도
+  const amb=AC.createBufferSource();amb.buffer=noiseBuf;amb.loop=true;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=220;
+  const ag=AC.createGain();ag.gain.value=.035;amb.connect(lp).connect(ag).connect(master);amb.start();
+  const wave=()=>{const t=AC.currentTime,up=1.2+Math.random()*1.3,down=2.2+Math.random()*2.5,big=.5+Math.random()*.5,pan=(Math.random()*2-1)*.6;
+    const src=AC.createBufferSource();src.buffer=noiseBuf;src.loop=true;
+    const f1=AC.createBiquadFilter();f1.type='lowpass';f1.frequency.setValueAtTime(300,t);f1.frequency.linearRampToValueAtTime(1400+big*1400,t+up);f1.frequency.exponentialRampToValueAtTime(350,t+up+down);
+    const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.09*big,t+up);g.gain.exponentialRampToValueAtTime(.0001,t+up+down);
+    const p=AC.createStereoPanner();p.pan.value=pan;src.connect(f1).connect(g).connect(p).connect(master);src.start(t,Math.random()*1.5);src.stop(t+up+down+.1);
+    // 테트라포드에 부딪혀 '촤악' 하는 거품 소리
+    const f2=AC.createBiquadFilter();f2.type='highpass';f2.frequency.value=2500;const g2=AC.createGain();
+    g2.gain.setValueAtTime(.0001,t+up*.85);g2.gain.linearRampToValueAtTime(.05*big,t+up);g2.gain.exponentialRampToValueAtTime(.0001,t+up+down*.6);
+    const s2=AC.createBufferSource();s2.buffer=noiseBuf;s2.loop=true;s2.connect(f2).connect(g2).connect(p);s2.start(t,Math.random()*1.5);s2.stop(t+up+down+.1);
+    setTimeout(wave,(up+down*.55+Math.random()*3)*1000)};
+  wave();
   // 드랙 (지이잉)
   dragOsc=AC.createOscillator();dragOsc.type='square';dragOsc.frequency.value=50;
   const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2600;bp.Q.value=.8;

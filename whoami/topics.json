@@ -1,0 +1,218 @@
+{
+ "version": 1,
+ "rules": {
+  "per_day": 20,
+  "types": {
+   "기본": "사실 확인",
+   "장면": "일반론 대신 구체적 순간",
+   "선택": "A vs B, 한 줄 이유 — 판단 방식",
+   "경계": "싫은 것·절대 안 하는 것·선",
+   "말투": "내 말투 그대로 한 문장"
+  },
+  "order": "사실 → 경험 → 선택·경계·의미 → 말투",
+  "skip": "모든 문항은 '패스' 가능"
+ },
+ "groups": [
+  {
+   "code": "A",
+   "name": "사실 — 나의 바탕",
+   "topics": [
+    {
+     "code": "A1",
+     "name": "태어남과 가족",
+     "file": "questions/A1.json"
+    },
+    {
+     "code": "A2",
+     "name": "자란 곳과 학교",
+     "file": "questions/A2.json"
+    },
+    {
+     "code": "A3",
+     "name": "진학과 일의 길",
+     "file": "questions/A3.json"
+    },
+    {
+     "code": "A4",
+     "name": "지금의 하루",
+     "file": "questions/A4.json"
+    },
+    {
+     "code": "A5",
+     "name": "몸과 생활 습관",
+     "file": "questions/A5.json"
+    },
+    {
+     "code": "A6",
+     "name": "돈과 물건",
+     "file": "questions/A6.json"
+    }
+   ]
+  },
+  {
+   "code": "B",
+   "name": "경험 — 나의 이야기",
+   "topics": [
+    {
+     "code": "B1",
+     "name": "자랑스러운 순간",
+     "file": "questions/B1.json"
+    },
+    {
+     "code": "B2",
+     "name": "힘들었던 시기",
+     "file": "questions/B2.json"
+    },
+    {
+     "code": "B3",
+     "name": "인생을 바꾼 결정",
+     "file": "questions/B3.json"
+    },
+    {
+     "code": "B4",
+     "name": "실패와 후회",
+     "file": "questions/B4.json"
+    },
+    {
+     "code": "B5",
+     "name": "사랑",
+     "file": "questions/B5.json"
+    },
+    {
+     "code": "B6",
+     "name": "우정",
+     "file": "questions/B6.json"
+    },
+    {
+     "code": "B7",
+     "name": "여행과 장소",
+     "file": "questions/B7.json"
+    },
+    {
+     "code": "B8",
+     "name": "처음 해 본 것들",
+     "file": "questions/B8.json"
+    }
+   ]
+  },
+  {
+   "code": "C",
+   "name": "생각 — 나의 기준",
+   "topics": [
+    {
+     "code": "C1",
+     "name": "삶의 원칙",
+     "file": "questions/C1.json"
+    },
+    {
+     "code": "C2",
+     "name": "일과 성공",
+     "file": "questions/C2.json"
+    },
+    {
+     "code": "C3",
+     "name": "돈에 대한 생각",
+     "file": "questions/C3.json"
+    },
+    {
+     "code": "C4",
+     "name": "사람을 대하는 방식",
+     "file": "questions/C4.json"
+    },
+    {
+     "code": "C5",
+     "name": "두려움과 불안",
+     "file": "questions/C5.json"
+    },
+    {
+     "code": "C6",
+     "name": "미래의 나",
+     "file": "questions/C6.json"
+    }
+   ]
+  },
+  {
+   "code": "D",
+   "name": "취향과 말투",
+   "topics": [
+    {
+     "code": "D1",
+     "name": "음식",
+     "file": "questions/D1.json"
+    },
+    {
+     "code": "D2",
+     "name": "음악·영화·책",
+     "file": "questions/D2.json"
+    },
+    {
+     "code": "D3",
+     "name": "놀이와 취미",
+     "file": "questions/D3.json"
+    },
+    {
+     "code": "D4",
+     "name": "말투와 글버릇",
+     "file": "questions/D4.json"
+    },
+    {
+     "code": "D5",
+     "name": "공간과 물건 취향",
+     "file": "questions/D5.json"
+    },
+    {
+     "code": "D6",
+     "name": "싫어하는 것과 절대 안 하는 것",
+     "file": "questions/D6.json"
+    }
+   ]
+  },
+  {
+   "code": "E",
+   "name": "지식 — 내가 가진 것",
+   "topics": [
+    {
+     "code": "E1",
+     "name": "내가 남보다 잘 아는 것",
+     "file": "questions/E1.json"
+    },
+    {
+     "code": "E2",
+     "name": "일하는 방법",
+     "file": "questions/E2.json"
+    },
+    {
+     "code": "E3",
+     "name": "배우는 방법",
+     "file": "questions/E3.json"
+    },
+    {
+     "code": "E4",
+     "name": "사람 다루는 요령",
+     "file": "questions/E4.json"
+    },
+    {
+     "code": "E5",
+     "name": "생활 노하우",
+     "file": "questions/E5.json"
+    }
+   ]
+  },
+  {
+   "code": "F",
+   "name": "결정 방식",
+   "topics": [
+    {
+     "code": "F1",
+     "name": "선택 시나리오",
+     "file": "questions/F1.json"
+    },
+    {
+     "code": "F2",
+     "name": "갈등 상황",
+     "file": "questions/F2.json"
+    }
+   ]
+  }
+ ]
+}

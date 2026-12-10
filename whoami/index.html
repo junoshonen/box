@@ -4,274 +4,309 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>WhoamI · 후엠아이</title>
-<meta name="description" content="매일 백문백답에 답하며 나만의 DB를 만드는 곳">
+<meta name="description" content="매일 질문에 답하면 나에 대한 기록이 쌓여요">
 <meta name="theme-color" content="#f7f8ff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
 body{font-family:'Gowun Dodum',Nunito,sans-serif;color:#1b2150;background:#f7f8ff;-webkit-tap-highlight-color:transparent}
 body:before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
- background:radial-gradient(closest-side,rgba(127,178,255,.55),transparent) 6% 8%/80% 34% no-repeat,radial-gradient(closest-side,rgba(181,156,255,.45),transparent) 96% 44%/70% 32% no-repeat,radial-gradient(closest-side,rgba(142,230,255,.45),transparent) 40% 100%/80% 32% no-repeat}
-#app{max-width:440px;min-height:100vh;min-height:100dvh;margin:0 auto;padding:22px 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
+ background:radial-gradient(closest-side,rgba(127,178,255,.45),transparent) 6% 8%/80% 34% no-repeat,radial-gradient(closest-side,rgba(181,156,255,.35),transparent) 96% 44%/70% 32% no-repeat,radial-gradient(closest-side,rgba(142,230,255,.35),transparent) 40% 100%/80% 32% no-repeat}
+#app{max-width:440px;min-height:100vh;min-height:100dvh;margin:0 auto;padding:20px 22px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
 a{color:#4f6bff}
 .gt{background-image:linear-gradient(90deg,#3e6dff,#8b63ff,#3fc2ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .logo{font-family:Nunito,sans-serif;font-weight:900;font-size:21px;letter-spacing:-.01em}
-.bar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-radius:23px;background:rgba(255,255,255,.88);border:1px solid rgba(120,130,255,.35);box-shadow:0 4px 18px rgba(70,90,200,.12)}
-.bar a{font-size:13px;font-weight:600;text-decoration:none}
-.pill{align-self:flex-start;font-size:11.5px;font-weight:700;color:#fff;padding:4px 11px;border-radius:20px;background:linear-gradient(90deg,#4f8bff,#a77bff)}
-h1{margin:0;font-family:Jua,sans-serif;font-weight:400;font-size:25px;line-height:1.35}
-h1.big{font-size:31px;line-height:1.3;letter-spacing:-.02em}
-.sub{margin:0;font-size:14.5px;line-height:1.6;color:#4a5080}
-.card{padding:16px;border-radius:28px;background:rgba(255,255,255,.88);border:1px solid rgba(120,130,255,.28);box-shadow:0 6px 24px rgba(80,110,255,.12);display:flex;flex-direction:column;gap:10px}
-.box{padding:14px 16px;border-radius:24px;background:rgba(255,255,255,.86);border:1px solid rgba(120,130,255,.28)}
-.box b{font-size:14.5px}.box p{margin:6px 0 0;font-size:13.5px;line-height:1.55;color:#4a5080}
-.lbl{font-size:12.5px;font-weight:700;color:#4f6bff;letter-spacing:.02em}
-.num{width:28px;height:28px;flex:0 0 28px;border-radius:50%;display:grid;place-items:center;font-family:Nunito,sans-serif;font-size:13px;font-weight:800;color:#fff;background:linear-gradient(135deg,#4f8bff,#a77bff)}
-.row{display:flex;gap:12px;align-items:center;font-size:14.5px}
-.ph{height:96px;border-radius:20px;border:1.5px dashed #b9c0ee;display:grid;place-items:center;font-size:12.5px;color:#5c6199;text-align:center;padding:0 12px}
+.nav{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.nav a{font-size:14px;text-decoration:none;padding:10px 0}
+.back{width:44px;height:44px;margin-left:-10px;display:grid;place-items:center}
+h1{margin:28px 0 0;font-family:Jua,sans-serif;font-weight:400;font-size:26px;line-height:1.4;letter-spacing:-.01em}
+.sub{margin:10px 0 0;font-size:15.5px;line-height:1.6;color:#5c6199}
 .grow{flex-grow:1}
-.btn{display:flex;justify-content:center;align-items:center;min-height:54px;border:0;border-radius:30px;background:linear-gradient(90deg,#4f8bff,#a77bff);color:#fff;font-family:Jua,sans-serif;font-size:17px;text-decoration:none;box-shadow:0 0 18px rgba(120,120,255,.45);cursor:pointer;width:100%}
+.list{margin-top:32px;display:flex;flex-direction:column;gap:18px}
+.li{display:flex;gap:14px;align-items:center;font-size:16px}
+.n{width:26px;height:26px;flex:0 0 26px;border-radius:50%;display:grid;place-items:center;font-family:Nunito,sans-serif;font-size:13px;font-weight:800;color:#fff;background:linear-gradient(135deg,#4f8bff,#a77bff)}
+.kv{margin-top:28px;border-radius:22px;background:rgba(255,255,255,.85);padding:6px 18px}
+.kv div{display:flex;justify-content:space-between;align-items:center;padding:14px 0;font-size:15.5px}
+.kv div+div{border-top:1px solid #eceefb}
+.kv b{font-family:Nunito,sans-serif;font-weight:800;color:#3b49c9}
+.foot{display:flex;flex-direction:column;gap:10px;margin-top:24px}
+.btn{display:flex;justify-content:center;align-items:center;gap:10px;min-height:56px;border:0;border-radius:18px;background:linear-gradient(90deg,#4f8bff,#a77bff);color:#fff;font-family:Jua,sans-serif;font-size:17px;text-decoration:none;cursor:pointer;width:100%}
 .btn:disabled{opacity:.55;cursor:default}
-.btn2{display:flex;justify-content:center;align-items:center;min-height:50px;border-radius:30px;background:#fff;border:1.5px solid #4f6bff;color:#4f6bff;font-family:Jua,sans-serif;font-size:16px;text-decoration:none;cursor:pointer;width:100%}
-.btn3{display:block;text-align:center;font-size:14px;color:#4f6bff;padding:10px;text-decoration:none}
-.note{text-align:center;font-size:12.5px;color:#5c6199;margin:0}
-.top{display:flex;align-items:center;gap:10px}
-.back{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.88);border:1px solid rgba(120,130,255,.35)}
-.prog{flex-grow:1;height:6px;border-radius:3px;background:#e3e6f2;overflow:hidden}
-.prog i{display:block;height:6px;background:linear-gradient(90deg,#4f8bff,#a77bff)}
-.step{font-family:Nunito,sans-serif;font-size:13px;font-weight:800;color:#4f6bff}
-code{padding:4px 10px;border-radius:14px;background:#eef0ff;color:#3b49c9;font-size:13px}
-.kv{display:flex;justify-content:space-between;align-items:center;font-size:14px}
-.priv{padding:14px 16px;border-radius:24px;background:rgba(238,240,255,.9);display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.55;color:#3d4378}
-.gh{background:#1b2150;box-shadow:none;gap:10px}
-.copy{padding:12px 14px;border-radius:20px;background:#f1f2ff;font-size:13px;line-height:1.6;color:#2c3266;word-break:break-all}
-.sbtn{align-self:flex-end;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:#eef0ff;color:#4f6bff;font-family:Jua,sans-serif;font-size:15px;cursor:pointer}
-.meter{display:flex;align-items:center;gap:10px}
-.meter .track{flex-grow:1;height:8px;border-radius:4px;background:#e3e6f2;overflow:hidden}
-.meter .track i{display:block;height:8px;background:linear-gradient(90deg,#4f8bff,#a77bff,#4fd7ff);transition:width .3s}
+.btn.dark{background:#1b2150}
+.btn2{display:flex;justify-content:center;align-items:center;min-height:56px;border:0;border-radius:18px;background:#e9ecfb;color:#3b49c9;font-family:Jua,sans-serif;font-size:17px;text-decoration:none;cursor:pointer;width:100%}
+.btn3{display:block;text-align:center;font-size:14.5px;color:#5c6199;padding:10px;text-decoration:none;background:none;border:0;font-family:inherit;cursor:pointer;width:100%}
+.note{text-align:center;font-size:13px;color:#7a7fb0;margin:0}
+.copy{margin-top:28px;padding:16px 18px;border-radius:22px;background:rgba(255,255,255,.85);font-size:15px;line-height:1.6;color:#2c3266;word-break:break-all}
+.date{margin-top:20px;font-size:14px;color:#7a7fb0}
+.date+h1{margin-top:4px}
+.meter{margin-top:16px;display:flex;align-items:center;gap:10px}
+.meter .track{flex-grow:1;height:6px;border-radius:3px;background:#e3e6f2;overflow:hidden}
+.meter .track i{display:block;height:6px;background:linear-gradient(90deg,#4f8bff,#a77bff);transition:width .3s}
 .meter span{font-family:Nunito,sans-serif;font-size:13px;font-weight:800;color:#4f6bff;white-space:nowrap}
-.q{display:flex;flex-direction:column;gap:7px;padding:12px 14px;border-radius:22px;background:rgba(255,255,255,.88);border:1px solid rgba(120,130,255,.25)}
-.qh{display:flex;gap:6px;align-items:center}
-.qno{font-family:Nunito,sans-serif;font-weight:800;font-size:12.5px;color:#6b58e8}
-.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:#eef0f6;color:#5c6199}
-.qt{font-size:14.5px;line-height:1.5}
-.qi{min-height:42px;padding:10px 14px;border-radius:20px;border:1px solid #d9ddf3;background:#fbfbff;font:inherit;font-size:15px;color:#1b2150;width:100%;resize:none;overflow:hidden;line-height:1.45}
-.qi:focus{outline:none;border-color:#8b63ff;box-shadow:0 0 0 3px rgba(139,99,255,.18)}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.stat{padding:12px 6px;border-radius:22px;background:rgba(255,255,255,.88);text-align:center}
-.stat b{display:block;font-family:Nunito,sans-serif;font-weight:900;font-size:22px}
-.stat small{font-size:12px;color:#4a5080}
-.me{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:26px;background:linear-gradient(135deg,rgba(79,139,255,.14),rgba(167,123,255,.16));border:1px solid rgba(120,130,255,.35);text-decoration:none;color:#1b2150}
-.me b{font-family:Jua,sans-serif;font-weight:400;font-size:16px;color:#4f4be0}
-.grp{font-size:13px;font-weight:700;color:#4f6bff;margin-top:6px}
-.tp{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:22px;background:rgba(255,255,255,.88);border:1px solid rgba(120,130,255,.22)}
-.tp .h{display:flex;justify-content:space-between;font-size:14.5px;gap:8px}
-.tp .h b{font-family:Nunito,sans-serif;color:#6b58e8;margin-right:6px}
-.tp .h span{font-size:13px;color:#4a5080;white-space:nowrap}
-.tp .t{height:7px;border-radius:4px;background:#e9ebf7;overflow:hidden}
-.tp .t i{display:block;height:7px;border-radius:4px;background:linear-gradient(90deg,#4f8bff,#a77bff)}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1b2150;color:#fff;font-size:14px;padding:12px 18px;border-radius:22px;opacity:0;pointer-events:none;transition:opacity .25s;max-width:90vw;text-align:center;z-index:9}
+.qs{margin-top:18px;display:flex;flex-direction:column;gap:12px}
+.q{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border-radius:22px;background:rgba(255,255,255,.88)}
+.qno{font-family:Nunito,sans-serif;font-weight:800;font-size:12.5px;color:#8b8fc0}
+.qt{font-size:16px;line-height:1.5}
+.qi{min-height:46px;padding:12px 14px;border-radius:14px;border:0;background:#f1f2fb;font:inherit;font-size:15.5px;color:#1b2150;width:100%;resize:none;overflow:hidden;line-height:1.45}
+.qi:focus{outline:none;box-shadow:0 0 0 2px #8b63ff inset;background:#fff}
+.stats{margin-top:22px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{padding:16px 6px;border-radius:20px;background:rgba(255,255,255,.88);text-align:center}
+.stat b{display:block;font-family:Nunito,sans-serif;font-weight:900;font-size:22px;color:#3b49c9}
+.stat small{font-size:12.5px;color:#7a7fb0}
+.sec{margin:28px 0 8px;font-size:14px;color:#7a7fb0}
+.rows{border-radius:22px;background:rgba(255,255,255,.88);padding:4px 18px}
+.r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 0;font-size:15.5px}
+.r+.r{border-top:1px solid #eceefb}
+.r .c{font-family:Nunito,sans-serif;font-weight:800;font-size:13px;color:#8b8fc0;margin-right:8px}
+.r .v{font-family:Nunito,sans-serif;font-size:14px;font-weight:800;color:#4f6bff;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1b2150;color:#fff;font-size:14.5px;padding:12px 18px;border-radius:16px;opacity:0;pointer-events:none;transition:opacity .25s;max-width:90vw;text-align:center;z-index:9}
 .toast.on{opacity:1}
-.err{font-size:13px;color:#c0392b;text-align:center;margin:0}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
+/* Firebase 웹 앱 설정값 — Firebase 콘솔에서 받은 firebaseConfig를 넣으면 GitHub 로그인이 켜져요 */
+const FB_CONFIG = null;
+
 const $=s=>document.querySelector(s);
 const app=$('#app');
-const BACK_SVG='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4f6bff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-const GH_SVG='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3.1-.3 6.4-1.5 6.4-7a5.4 5.4 0 0 0-1.5-3.8 5 5 0 0 0-.1-3.8s-1.2-.3-3.9 1.5a13.4 13.4 0 0 0-7 0C6.3 1.6 5.1 1.9 5.1 1.9a5 5 0 0 0-.1 3.8A5.4 5.4 0 0 0 3.5 9.5c0 5.4 3.3 6.6 6.4 7a3.4 3.4 0 0 0-.9 2.6V22"/></svg>';
-const LOCK_SVG='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4f6bff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;margin-top:2px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
-const PER_DAY=20;
-const TEMPLATE_URL='https://github.com/new?name=my-db&visibility=private';
+const BACK='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1b2150" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+const GH='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3.1-.3 6.4-1.5 6.4-7a5.4 5.4 0 0 0-1.5-3.8 5 5 0 0 0-.1-3.8s-1.2-.3-3.9 1.5a13.4 13.4 0 0 0-7 0C6.3 1.6 5.1 1.9 5.1 1.9a5 5 0 0 0-.1 3.8A5.4 5.4 0 0 0 3.5 9.5c0 5.4 3.3 6.6 6.4 7a3.4 3.4 0 0 0-.9 2.6V22"/></svg>';
+const PER_DAY=20, REPO='my-db', DIR='백문백답';
 
-/* ---------- storage (임시: 이 기기) ---------- */
+/* ---------- 이 기기 저장 ---------- */
 const store={
  get(k,d){try{const v=localStorage.getItem('whoami:'+k);return v?JSON.parse(v):d}catch(e){return d}},
- set(k,v){try{localStorage.setItem('whoami:'+k,JSON.stringify(v))}catch(e){}}
+ set(k,v){try{v==null?localStorage.removeItem('whoami:'+k):localStorage.setItem('whoami:'+k,JSON.stringify(v))}catch(e){}}
 };
 let mem={answers:store.get('answers',{}),days:store.get('days',[]),today:store.get('today',null)};
-const save=()=>{store.set('answers',mem.answers);store.set('days',mem.days);store.set('today',mem.today)};
+let gh=store.get('gh',null);
+const saveLocal=()=>{store.set('answers',mem.answers);store.set('days',mem.days);store.set('today',mem.today)};
 const ymd=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const answered=no=>{const a=mem.answers[no];return a&&a.a&&a.a.trim()};
 
-/* ---------- data ---------- */
+/* ---------- 질문 은행 ---------- */
 let TOPICS=null;const Q={};
-async function loadTopics(){if(TOPICS)return TOPICS;const r=await fetch('topics.json');TOPICS=await r.json();return TOPICS}
-async function loadQ(code){if(Q[code])return Q[code];const r=await fetch('questions/'+code+'.json');Q[code]=(await r.json()).questions;return Q[code]}
+async function loadTopics(){if(!TOPICS){const r=await fetch('topics.json');TOPICS=await r.json()}return TOPICS}
+async function loadQ(code){if(!Q[code]){const r=await fetch('questions/'+code+'.json');Q[code]=(await r.json()).questions}return Q[code]}
 const allTopics=()=>TOPICS.groups.flatMap(g=>g.topics);
-
+const topicOf=code=>allTopics().find(t=>t.code===code);
 async function pickToday(){
  const t=ymd();
  if(mem.today&&mem.today.date===t)return mem.today;
- const carry=mem.today?mem.today.nos.filter(n=>!answered(n)):[];
- const nos=[...carry];
+ const nos=mem.today?mem.today.nos.filter(n=>!answered(n)):[];
  for(const tp of allTopics()){
   if(nos.length>=PER_DAY)break;
-  const qs=await loadQ(tp.code);
-  for(const q of qs){if(nos.length>=PER_DAY)break;if(!answered(q.no)&&!nos.includes(q.no))nos.push(q.no)}
+  for(const q of await loadQ(tp.code)){if(nos.length>=PER_DAY)break;if(!answered(q.no)&&!nos.includes(q.no))nos.push(q.no)}
  }
- mem.today={date:t,nos};save();return mem.today;
+ mem.today={date:t,nos};saveLocal();return mem.today;
 }
-async function findQ(no){const code=no.split('-')[0];const qs=await loadQ(code);return qs.find(q=>q.no===no)}
+async function findQ(no){return (await loadQ(no.split('-')[0])).find(q=>q.no===no)}
+
+/* ---------- GitHub 저장소 ---------- */
+const enc=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=8192)x+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(x)};
+const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+const pathURL=p=>p.split('/').map(encodeURIComponent).join('/');
+async function api(path,opt={}){
+ const r=await fetch('https://api.github.com'+path,{...opt,headers:{Authorization:'Bearer '+gh.token,Accept:'application/vnd.github+json',...(opt.body?{'Content-Type':'application/json'}:{})}});
+ if(r.status===404)return null;
+ if(r.status===401){gh=null;store.set('gh',null);throw new Error('auth')}
+ if(!r.ok)throw new Error('gh '+r.status);
+ return r.status===204?{}:r.json();
+}
+async function getFile(p){const r=await api(`/repos/${gh.login}/${gh.repo}/contents/${pathURL(p)}`);return r?{sha:r.sha,text:dec(r.content||'')}:null}
+async function putFile(p,text,msg){
+ const old=await getFile(p);
+ if(old&&old.text===text)return;
+ await api(`/repos/${gh.login}/${gh.repo}/contents/${pathURL(p)}`,{method:'PUT',body:JSON.stringify({message:msg,content:enc(text),...(old?{sha:old.sha}:{})})});
+}
+function merge(remote){
+ if(!remote)return;
+ for(const [no,v] of Object.entries(remote.answers||{})){const l=mem.answers[no];if(!l||(v.d||'')>(l.d||''))mem.answers[no]=v}
+ mem.days=[...new Set([...mem.days,...(remote.days||[])])].sort();
+}
+let pulled=false;
+async function pull(){
+ if(!gh||pulled)return;
+ try{const f=await getFile(DIR+'/answers.json');if(f)merge(JSON.parse(f.text));saveLocal();pulled=true}catch(e){console.error(e)}
+}
+const fileName=t=>`${t.code}_${t.name.replace(/[^0-9A-Za-z가-힣]+/g,'_').replace(/_+$/,'')}.md`;
+async function topicMd(t){
+ const qs=await loadQ(t.code);const n=qs.filter(q=>answered(q.no)).length;
+ let s=`# ${t.code} ${t.name} — 백문백답\n요약: ${t.name}에 대한 단답형 질문과 답. ${n}/100 답함.\n\n`;
+ for(const q of qs){const a=mem.answers[q.no];if(!answered(q.no))continue;s+=`## ${q.no}\nQ. ${q.q}\nA. ${a.a}  (${a.d})\n\n`}
+ return s;
+}
+async function push(touched){
+ const data={version:1,updated:new Date().toISOString(),answers:mem.answers,days:mem.days};
+ await putFile(DIR+'/answers.json',JSON.stringify(data,null,1),'백문백답 답 저장 '+ymd());
+ for(const code of touched){const t=topicOf(code);await putFile(DIR+'/'+fileName(t),await topicMd(t),`${t.code} ${t.name} 기록 업데이트`)}
+}
+
+/* ---------- GitHub 로그인 (Firebase) ---------- */
+async function login(){
+ if(!FB_CONFIG){toast('로그인은 곧 열려요');return}
+ const btn=$('#ghLogin');btn.disabled=true;
+ try{
+  const V='10.12.2';
+  const {initializeApp}=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+  const {getAuth,GithubAuthProvider,signInWithPopup}=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+  const provider=new GithubAuthProvider();provider.addScope('repo');
+  const res=await signInWithPopup(getAuth(initializeApp(FB_CONFIG)),provider);
+  const token=GithubAuthProvider.credentialFromResult(res).accessToken;
+  gh={token,login:'',repo:REPO};
+  const me=await api('/user');gh.login=me.login;
+  const repo=await api(`/repos/${gh.login}/${REPO}`);
+  if(!repo){gh=null;toast(`${REPO} 저장소가 없어요. 먼저 만들어 주세요`);location.hash='#/step2';return}
+  store.set('gh',gh);await pull();
+  location.hash='#/custom';
+ }catch(e){
+  console.error(e);gh=null;
+  toast(String(e.code||'').includes('popup')?'팝업이 막혔어요. 팝업을 허용해 주세요':'로그인하지 못했어요. 다시 시도해 주세요');
+ }finally{if(btn)btn.disabled=false}
+}
 
 function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const back=to=>`<div class="nav"><a class="back" href="#/${to}" aria-label="뒤로">${BACK}</a></div>`;
 
-/* ---------- screens ---------- */
-const head=(back,pct,label)=>`<div class="top"><a class="back" href="#/${back}" aria-label="뒤로">${BACK_SVG}</a><div class="prog"><i style="width:${pct}%"></i></div><span class="step">${label}</span></div>`;
-
+/* ---------- 화면 ---------- */
 const S={};
 S['']=()=>`
-<div class="bar"><span class="gt logo">WhoamI</span><span style="font-size:12.5px;color:#5c6199">후엠아이</span></div>
-<div style="display:flex;flex-direction:column;gap:12px;margin-top:30px">
- <span class="pill">코딩 몰라도 OK</span>
- <h1 class="big">나는 누구일까?<br><span class="gt">매일 조금씩, 나를 기록해요</span></h1>
- <p class="sub">매일 이 사이트에서 단답형 백문백답 20문항에 답하세요. 답은 나만의 비공개 저장소에 차곡차곡 쌓이고, 언제든 AI가 꺼내 쓸 수 있어요.</p>
-</div>
-<div class="card">
- <span class="lbl">이렇게 진행돼요</span>
- <div class="row"><span class="num">1</span>GitHub 계정 만들기</div>
- <div class="row"><span class="num">2</span>버튼 하나로 내 DB 저장소 만들기</div>
- <div class="row"><span class="num">3</span>사이트에 내 저장소 연결하기</div>
- <div class="row"><span class="num">4</span>매일 여기서 백문백답 채우기</div>
+<div class="nav"><span class="gt logo">WhoamI</span></div>
+<h1>매일 20개 질문에 답하면<br>나에 대한 기록이 쌓여요</h1>
+<p class="sub">기록은 내 저장소에만 저장돼요.</p>
+<div class="list">
+ <div class="li"><span class="n">1</span>GitHub 가입</div>
+ <div class="li"><span class="n">2</span>저장소 만들기</div>
+ <div class="li"><span class="n">3</span>로그인하고 답하기</div>
 </div>
 <div class="grow"></div>
-<a class="btn" href="#/step1">시작하기</a>
-${Object.keys(mem.answers).length?'<a class="btn3" href="#/today">이어서 하기 · 오늘의 백문백답</a>':''}
-<p class="note">내 정보는 내 비공개 저장소에만 저장돼요</p>`;
+<div class="foot">
+ <a class="btn" href="#/${gh?'today':'step1'}">${gh?'오늘의 질문':'시작하기'}</a>
+ ${!gh&&Object.keys(mem.answers).length?'<a class="btn3" href="#/today">이어서 답하기</a>':''}
+</div>`;
 
 S.step1=()=>`
-${head('',25,'1 / 4')}
-<h1 style="margin-top:6px">GitHub 계정 만들기</h1>
-<p class="sub">GitHub는 내 DB를 안전하게 보관할 무료 창고예요. 이미 계정이 있으면 건너뛰세요.</p>
-<div class="box"><b>① 아래 버튼으로 가입 페이지 열기</b><p>새 창에서 GitHub 가입 화면이 열려요.</p></div>
-<div class="box"><b>② 이메일 · 비밀번호 · 사용자 이름 입력</b><p>사용자 이름은 영어로. 나중에 저장소 주소가 돼요.</p><div class="ph" style="margin-top:10px">[가입 화면 캡처 + 입력칸 표시]</div></div>
-<div class="box"><b>③ 메일로 온 인증 코드 입력</b><p>메일이 안 보이면 스팸함도 확인해 주세요.</p></div>
+${back('')}
+<h1>GitHub에 가입해 주세요</h1>
+<p class="sub">기록을 보관할 무료 저장 공간이에요.</p>
 <div class="grow"></div>
-<a class="btn2" href="https://github.com/signup" target="_blank" rel="noopener">GitHub 가입 페이지 열기</a>
-<a class="btn" href="#/step2">계정 있어요, 다음</a>`;
+<div class="foot">
+ <a class="btn2" href="https://github.com/signup" target="_blank" rel="noopener">가입하러 가기</a>
+ <a class="btn" href="#/step2">가입했어요</a>
+</div>`;
 
 S.step2=()=>`
-${head('step1',50,'2 / 4')}
-<h1 style="margin-top:6px">버튼 하나로<br>내 DB 저장소 만들기</h1>
-<p class="sub">DB의 빈 틀(목차·카드·인터뷰 지도)이 내 계정에 복사돼요.</p>
-<div class="card">
- <span class="lbl">열린 화면에서 이것만 확인</span>
- <div class="kv"><span>저장소 이름</span><code>my-db</code></div>
- <div class="kv"><span>공개 범위</span><span class="pill" style="align-self:auto">Private</span></div>
- <p class="sub" style="font-size:13px">Private이어야 나만 볼 수 있어요. 그다음 초록색 <b>Create repository</b>를 누르면 끝.</p>
- <div class="ph">[템플릿 복사 화면 캡처 + 누를 곳 표시]</div>
-</div>
+${back('step1')}
+<h1>저장소를 만들어 주세요</h1>
+<p class="sub">열린 화면에서 아래처럼 두고 만들기를 누르면 돼요.</p>
+<div class="kv"><div><span>이름</span><b>${REPO}</b></div><div><span>공개 범위</span><b>Private</b></div></div>
 <div class="grow"></div>
-<a class="btn2" href="${TEMPLATE_URL}" target="_blank" rel="noopener">내 DB 저장소 만들기</a>
-<a class="btn" href="#/step3">만들었어요, 다음</a>`;
+<div class="foot">
+ <a class="btn2" href="https://github.com/new?name=${REPO}&visibility=private" target="_blank" rel="noopener">만들러 가기</a>
+ <a class="btn" href="#/step3">만들었어요</a>
+</div>`;
 
 S.step3=()=>`
-${head('step2',75,'3 / 4')}
-<h1 style="margin-top:6px">사이트에<br>내 저장소 연결하기</h1>
-<p class="sub">GitHub로 로그인하면, 매일 쓴 답이 방금 만든 저장소에 자동으로 저장돼요.</p>
-<button class="btn gh" id="ghLogin">${GH_SVG}GitHub로 로그인</button>
-<div class="card">
- <span class="lbl">로그인 후 나오는 화면</span>
- <p class="sub" style="font-size:13.5px">GitHub가 "이 사이트가 저장소에 접근해도 될까요?"라고 물어요. <b>my-db만 선택</b>하고 허락하면 돼요.</p>
- <div class="ph">[권한 화면 캡처 + 누를 곳 표시]</div>
-</div>
-<div class="priv">${LOCK_SVG}<span>사이트는 내 답을 따로 보관하지 않아요. 모든 기록은 내 저장소에만 있어요.</span></div>
+${back('step2')}
+<h1>GitHub로 로그인해 주세요</h1>
+<p class="sub">답이 내 저장소에 바로 저장돼요.</p>
 <div class="grow"></div>
-<a class="btn3" href="#/custom">로그인 없이 먼저 둘러보기</a>`;
+<div class="foot">
+ <p class="note">이 사이트는 내 답을 따로 보관하지 않아요.</p>
+ <button class="btn dark" id="ghLogin">${GH}GitHub로 로그인</button>
+ <a class="btn3" href="#/custom">로그인 없이 둘러보기</a>
+</div>`;
 
 S.custom=()=>{
- const sent='WhoamI 맞춤 질문을 켜 줘. 내 저장소는 [내아이디]/my-db야. 매일 밤 11시에 오늘 답을 읽고 내일 질문 20개와 나 요약을 저장소에 써 줘.';
+ const line=`WhoamI 맞춤 질문 켜 줘. 내 저장소는 ${gh?gh.login:'[내 아이디]'}/${REPO}야.`;
  return `
-${head('step3',100,'선택')}
-<span class="pill" style="margin-top:4px">Claude 사용자만</span>
-<h1>나만 받는 맞춤 질문 켜기</h1>
-<p class="sub">매일 밤 내 Claude가 오늘 답을 읽고, 내일 이어서 물어볼 질문과 「나 요약」을 내 저장소에 써 둬요. 질문이 점점 나에게 맞춰져요.</p>
-<div class="card">
- <span class="lbl">① 이 문장을 복사해서</span>
- <div class="copy" id="cp">${esc(sent)}</div>
- <button class="sbtn" id="cpBtn">복사하기</button>
- <span class="lbl">② Claude 앱에 붙여 넣기</span>
- <p class="sub" style="font-size:13px">Claude가 저장소 연결과 매일 예약을 알아서 해 줘요. 중간에 묻는 건 "허용"만 누르면 돼요.</p>
-</div>
+${back('step3')}
+<h1>Claude를 쓰고 있다면<br>맞춤 질문을 켤 수 있어요</h1>
+<p class="sub">아래 문장을 Claude에 붙여 넣으면 돼요.</p>
+<div class="copy" id="cp">${esc(line)}</div>
 <div class="grow"></div>
-<a class="btn" href="#/today">켰어요, 시작하기</a>
-<a class="btn3" href="#/today">건너뛰기 · 기본 질문으로 시작</a>`};
+<div class="foot">
+ <button class="btn2" id="cpBtn">문장 복사</button>
+ <a class="btn" href="#/today">다음</a>
+</div>`};
 
 S.today=async()=>{
- await loadTopics();
+ await loadTopics();await pull();
  const td=await pickToday();
  const qs=await Promise.all(td.nos.map(findQ));
- const dayN=mem.days.includes(td.date)?mem.days.length:mem.days.length+1;
  const d=new Date();
+ if(!qs.length)return `${nav('db','내 기록')}<h1>모든 질문에 답했어요</h1>`;
  const codes=[...new Set(td.nos.map(n=>n.split('-')[0]))];
- const tpName=codes.map(c=>{const t=allTopics().find(x=>x.code===c);return c+' '+t.name}).join(' · ');
- const first=td.nos[0]?+td.nos[0].split('-')[1]:0,last=td.nos.length?+td.nos[td.nos.length-1].split('-')[1]:0;
- const range=codes.length===1&&qs.length?`${first}–${last}번 / 100`:`${qs.length}문항`;
- if(!qs.length)return `<div class="bar"><span class="gt logo">WhoamI</span><a href="#/db">내 DB</a></div><h1>모든 질문에 답했어요</h1><p class="sub">3,300문항을 모두 채웠어요. 내 DB에서 기록을 확인해 보세요.</p>`;
+ const head=codes.map(c=>c+' '+topicOf(c).name).join(' · ');
  return `
-<div class="bar"><span class="gt logo">WhoamI</span><a href="#/db">내 DB</a></div>
-<div style="display:flex;flex-direction:column;gap:6px">
- <span class="pill">DAY ${dayN} · ${d.getMonth()+1}월 ${d.getDate()}일</span>
- <h1 style="font-size:24px">오늘의 백문백답</h1>
- <span style="font-size:13.5px;color:#4a5080">${esc(tpName)} · ${range}</span>
+${nav('db','내 기록')}
+<p class="date">${d.getMonth()+1}월 ${d.getDate()}일 · ${esc(head)}</p>
+<h1>오늘의 질문</h1>
+<div class="meter"><div class="track"><i id="mt"></i></div><span id="mc"></span></div>
+<div class="qs">
+${qs.map(q=>`<label class="q"><span class="qno">${q.no}</span><span class="qt">${esc(q.q)}</span><textarea class="qi" rows="1" data-no="${q.no}" placeholder="짧게 답하기 · 모르면 패스">${esc((mem.answers[q.no]||{}).a||'')}</textarea></label>`).join('')}
 </div>
-<div class="meter"><div class="track"><i id="mt" style="width:0"></i></div><span id="mc">0 / ${qs.length}</span></div>
-<div style="display:flex;flex-direction:column;gap:10px" id="ql">
-${qs.map(q=>`<label class="q"><span class="qh"><span class="qno">${q.no}</span><span class="tag">기본</span></span><span class="qt">${esc(q.q)}</span><textarea class="qi" rows="1" data-no="${q.no}" placeholder="짧게 답하기 · 모르면 '패스'">${esc((mem.answers[q.no]||{}).a||'')}</textarea></label>`).join('')}
-</div>
-<button class="btn" id="saveBtn">저장</button>
-<p class="note">다 못 채워도 저장돼요. 남은 문항은 내일 다시 나와요.<br>GitHub 연결 전이라 지금은 이 기기에 임시 저장돼요.</p>`};
+<div class="foot">
+ <p class="note">다 못 채워도 괜찮아요. 남은 질문은 내일 다시 나와요.</p>
+ <button class="btn" id="saveBtn">저장하기</button>
+ <p class="note">${gh?`${esc(gh.login)}/${REPO}에 저장돼요`:'로그인 전이라 이 기기에만 저장돼요'}</p>
+</div>`};
 
 S.db=async()=>{
- await loadTopics();
- const n=Object.values(mem.answers).filter(a=>a.a&&a.a.trim()).length;
- const days=[...mem.days].sort();let streak=0;
- {let d=new Date();if(!days.includes(ymd(d)))d.setDate(d.getDate()-1);while(days.includes(ymd(d))){streak++;d.setDate(d.getDate()-1)}}
+ await loadTopics();await pull();
+ const n=Object.keys(mem.answers).filter(answered).length;
+ let streak=0;{const d=new Date();if(!mem.days.includes(ymd(d)))d.setDate(d.getDate()-1);while(mem.days.includes(ymd(d))){streak++;d.setDate(d.getDate()-1)}}
  const cnt=c=>Object.keys(mem.answers).filter(k=>k.startsWith(c+'-')&&answered(k)).length;
- const tps=allTopics();const done=tps.filter(t=>cnt(t.code)>=100).length;
+ const tps=allTopics();
  return `
-<div class="bar"><span class="gt logo">WhoamI</span><a href="#/today">오늘의 질문</a></div>
-<h1 style="margin-top:4px">내 DB</h1>
+${nav('today','오늘의 질문')}
+<h1>내 기록</h1>
 <div class="stats">
- <div class="stat"><b style="color:#4f6bff">${n}</b><small>답한 문항</small></div>
- <div class="stat"><b style="color:#8b63ff">${streak}일</b><small>연속 기록</small></div>
- <div class="stat"><b style="color:#2c9ec9">${done}/${tps.length}</b><small>끝낸 주제</small></div>
+ <div class="stat"><b>${n}</b><small>답한 질문</small></div>
+ <div class="stat"><b>${streak}일</b><small>연속</small></div>
+ <div class="stat"><b>${tps.filter(t=>cnt(t.code)>=100).length}/${tps.length}</b><small>끝낸 주제</small></div>
 </div>
-<div class="me"><b>AI가 보는 나 — 「나 요약」</b><span style="font-size:13px;line-height:1.55;color:#3d4378">어떤 AI든 이 한 장을 먼저 읽고 나를 알아요. 답이 쌓일수록 매일 새로 고쳐져요.</span><span style="font-size:11.5px;color:#5c6199">GitHub 연결 후 만들어져요</span></div>
-${TOPICS.groups.map(g=>`<span class="grp">${esc(g.code+' · '+g.name)}</span>`+g.topics.map(t=>{const c=cnt(t.code);return `<div class="tp"><div class="h"><span style="color:#1b2150;font-size:14.5px"><b>${t.code}</b>${esc(t.name)}</span><span>${c}/100</span></div><div class="t"><i style="width:${c}%"></i></div></div>`}).join('')).join('')}
-<div style="height:4px"></div>`};
+${TOPICS.groups.map(g=>`<p class="sec">${esc(g.name.split(" — ")[0])}</p><div class="rows">`+g.topics.map(t=>`<div class="r"><span><span class="c">${t.code}</span>${esc(t.name)}</span><span class="v">${cnt(t.code)}/100</span></div>`).join('')+'</div>').join('')}
+<div style="height:16px"></div>`};
 
-/* ---------- router ---------- */
+function nav(to,label){return `<div class="nav"><span class="gt logo">WhoamI</span><a href="#/${to}">${label}</a></div>`}
+
+/* ---------- 라우터 ---------- */
 async function render(){
  const r=(location.hash.replace(/^#\/?/,'')||'').split('?')[0];
- const f=S[r]||S[''];
- try{app.innerHTML=await f()}catch(e){app.innerHTML=`<div class="bar"><span class="gt logo">WhoamI</span></div><p class="err">불러오지 못했어요. 새로고침해 주세요.</p>`;console.error(e)}
+ try{app.innerHTML=await (S[r]||S[''])()}catch(e){console.error(e);app.innerHTML=`${nav('','처음으로')}<h1>불러오지 못했어요</h1><p class="sub">새로고침해 주세요.</p>`}
  window.scrollTo(0,0);bind(r);
 }
 function grow(t){t.style.height='auto';t.style.height=t.scrollHeight+'px'}
 function bind(r){
- const gl=$('#ghLogin');if(gl)gl.onclick=()=>toast('GitHub 로그인은 곧 열려요. 지금은 둘러보기로 써 보세요.');
- const cb=$('#cpBtn');if(cb)cb.onclick=async()=>{try{await navigator.clipboard.writeText($('#cp').textContent);toast('복사했어요')}catch(e){toast('길게 눌러 직접 복사해 주세요')}};
- if(r==='today'){
-  const tas=[...document.querySelectorAll('.qi')];
-  const upd=()=>{const d=tas.filter(t=>t.value.trim()).length;$('#mt').style.width=(d/tas.length*100)+'%';$('#mc').textContent=d+' / '+tas.length};
-  tas.forEach(t=>{grow(t);t.addEventListener('input',()=>{grow(t);upd()})});upd();
-  const sb=$('#saveBtn');
-  if(sb)sb.onclick=()=>{
-   let k=0;const now=ymd();
-   tas.forEach(t=>{const v=t.value.trim();const no=t.dataset.no;if(v){mem.answers[no]={a:v,d:now};k++}else if(mem.answers[no]){delete mem.answers[no]}});
-   if(!k){toast('한 문항 이상 답하고 저장해 주세요');return}
-   if(!mem.days.includes(now))mem.days.push(now);
-   save();toast(k+'문항 저장했어요 · 남은 건 내일 다시 나와요');
-  };
- }
+ const gl=$('#ghLogin');if(gl)gl.onclick=login;
+ const cb=$('#cpBtn');if(cb)cb.onclick=async()=>{try{await navigator.clipboard.writeText($('#cp').textContent);toast('복사했어요')}catch(e){toast('길게 눌러 복사해 주세요')}};
+ if(r!=='today')return;
+ const tas=[...document.querySelectorAll('.qi')];
+ const upd=()=>{const d=tas.filter(t=>t.value.trim()).length;$('#mt').style.width=(d/tas.length*100)+'%';$('#mc').textContent=d+' / '+tas.length};
+ tas.forEach(t=>{grow(t);t.addEventListener('input',()=>{grow(t);upd()})});upd();
+ const sb=$('#saveBtn');
+ sb.onclick=async()=>{
+  const now=ymd();let k=0;const touched=new Set();
+  tas.forEach(t=>{const v=t.value.trim(),no=t.dataset.no,old=(mem.answers[no]||{}).a||'';
+   if(v){if(v!==old){mem.answers[no]={a:v,d:now};touched.add(no.split('-')[0])}k++}
+   else if(old){delete mem.answers[no];touched.add(no.split('-')[0])}});
+  if(!k){toast('한 개 이상 답해 주세요');return}
+  if(!mem.days.includes(now))mem.days.push(now);
+  saveLocal();
+  if(!gh){toast('저장했어요');return}
+  sb.disabled=true;sb.textContent='저장 중…';
+  try{const f=await getFile(DIR+'/answers.json');if(f)merge(JSON.parse(f.text));await push(touched);toast('저장했어요')}
+  catch(e){console.error(e);toast(e.message==='auth'?'다시 로그인해 주세요':'저장소에 저장하지 못했어요. 이 기기에는 저장됐어요')}
+  finally{sb.disabled=false;sb.textContent='저장하기'}
+ };
 }
 window.addEventListener('hashchange',render);
 render();

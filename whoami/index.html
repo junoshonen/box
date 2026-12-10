@@ -25,21 +25,14 @@ a{color:#4f6bff}
 h1{margin:28px 0 0;font-family:Jua,sans-serif;font-weight:400;font-size:26px;line-height:1.4;letter-spacing:-.01em}
 .sub{margin:10px 0 0;font-size:15.5px;line-height:1.6;color:#5c6199}
 .grow{flex-grow:1}
-.list{margin-top:32px;display:flex;flex-direction:column;gap:18px}
-.li{display:flex;gap:14px;align-items:center;font-size:16px}
-.n{width:26px;height:26px;flex:0 0 26px;border-radius:50%;display:grid;place-items:center;font-family:Nunito,sans-serif;font-size:13px;font-weight:800;color:#fff;background:linear-gradient(135deg,#4f8bff,#a77bff)}
-.kv{margin-top:28px;border-radius:22px;background:rgba(255,255,255,.85);padding:6px 18px}
-.kv div{display:flex;justify-content:space-between;align-items:center;padding:14px 0;font-size:15.5px}
-.kv div+div{border-top:1px solid #eceefb}
-.kv b{font-family:Nunito,sans-serif;font-weight:800;color:#3b49c9}
 .foot{display:flex;flex-direction:column;gap:10px;margin-top:24px}
 .btn{display:flex;justify-content:center;align-items:center;gap:10px;min-height:56px;border:0;border-radius:18px;background:linear-gradient(90deg,#4f8bff,#a77bff);color:#fff;font-family:Jua,sans-serif;font-size:17px;text-decoration:none;cursor:pointer;width:100%}
 .btn:disabled{opacity:.55;cursor:default}
-.btn.dark{background:#1b2150}
+.btn.white{background:#fff;color:#1b2150;border:1px solid #dfe2f3}
 .btn2{display:flex;justify-content:center;align-items:center;min-height:56px;border:0;border-radius:18px;background:#e9ecfb;color:#3b49c9;font-family:Jua,sans-serif;font-size:17px;text-decoration:none;cursor:pointer;width:100%}
+.btn2:disabled{opacity:.55}
 .btn3{display:block;text-align:center;font-size:14.5px;color:#5c6199;padding:10px;text-decoration:none;background:none;border:0;font-family:inherit;cursor:pointer;width:100%}
 .note{text-align:center;font-size:13px;color:#7a7fb0;margin:0}
-.copy{margin-top:28px;padding:16px 18px;border-radius:22px;background:rgba(255,255,255,.85);font-size:15px;line-height:1.6;color:#2c3266;word-break:break-all}
 .date{margin-top:20px;font-size:14px;color:#7a7fb0}
 .date+h1{margin-top:4px}
 .meter{margin-top:16px;display:flex;align-items:center;gap:10px}
@@ -70,25 +63,25 @@ h1{margin:28px 0 0;font-family:Jua,sans-serif;font-weight:400;font-size:26px;lin
 <div id="app"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
-/* Firebase 웹 앱 설정값 — Firebase 콘솔에서 받은 firebaseConfig를 넣으면 GitHub 로그인이 켜져요 */
+/* Firebase 웹 앱 설정값 — Firebase 콘솔의 firebaseConfig를 넣으면 로그인·서버 저장이 켜져요 */
 const FB_CONFIG = null;
 
 const $=s=>document.querySelector(s);
 const app=$('#app');
 const BACK='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1b2150" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-const GH='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3.1-.3 6.4-1.5 6.4-7a5.4 5.4 0 0 0-1.5-3.8 5 5 0 0 0-.1-3.8s-1.2-.3-3.9 1.5a13.4 13.4 0 0 0-7 0C6.3 1.6 5.1 1.9 5.1 1.9a5 5 0 0 0-.1 3.8A5.4 5.4 0 0 0 3.5 9.5c0 5.4 3.3 6.6 6.4 7a3.4 3.4 0 0 0-.9 2.6V22"/></svg>';
-const PER_DAY=20, REPO='my-db', DIR='백문백답';
+const G='<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+const PER_DAY=20, V='10.12.2';
 
 /* ---------- 이 기기 저장 ---------- */
 const store={
  get(k,d){try{const v=localStorage.getItem('whoami:'+k);return v?JSON.parse(v):d}catch(e){return d}},
- set(k,v){try{v==null?localStorage.removeItem('whoami:'+k):localStorage.setItem('whoami:'+k,JSON.stringify(v))}catch(e){}}
+ set(k,v){try{localStorage.setItem('whoami:'+k,JSON.stringify(v))}catch(e){}}
 };
 let mem={answers:store.get('answers',{}),days:store.get('days',[]),today:store.get('today',null)};
-let gh=store.get('gh',null);
 const saveLocal=()=>{store.set('answers',mem.answers);store.set('days',mem.days);store.set('today',mem.today)};
 const ymd=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const answered=no=>{const a=mem.answers[no];return a&&a.a&&a.a.trim()};
+const codeOf=no=>no.split('-')[0];
 
 /* ---------- 질문 은행 ---------- */
 let TOPICS=null;const Q={};
@@ -106,145 +99,113 @@ async function pickToday(){
  }
  mem.today={date:t,nos};saveLocal();return mem.today;
 }
-async function findQ(no){return (await loadQ(no.split('-')[0])).find(q=>q.no===no)}
+async function findQ(no){return (await loadQ(codeOf(no))).find(q=>q.no===no)}
 
-/* ---------- GitHub 저장소 ---------- */
-const enc=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=8192)x+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(x)};
-const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,'')),c=>c.charCodeAt(0)));
-const pathURL=p=>p.split('/').map(encodeURIComponent).join('/');
-async function api(path,opt={}){
- const r=await fetch('https://api.github.com'+path,{...opt,headers:{Authorization:'Bearer '+gh.token,Accept:'application/vnd.github+json',...(opt.body?{'Content-Type':'application/json'}:{})}});
- if(r.status===404)return null;
- if(r.status===401){gh=null;store.set('gh',null);throw new Error('auth')}
- if(!r.ok)throw new Error('gh '+r.status);
- return r.status===204?{}:r.json();
+/* ---------- 서버 (Firebase) ---------- */
+let fb=null, user=null;
+async function initFB(){
+ if(!FB_CONFIG)return;
+ const A=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+ const AU=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+ const F=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+ const fa=A.initializeApp(FB_CONFIG);
+ fb={AU,F,auth:AU.getAuth(fa),db:F.getFirestore(fa)};
+ await new Promise(res=>{const off=AU.onAuthStateChanged(fb.auth,u=>{user=u;off();res()})});
+ if(user)await sync();
 }
-async function getFile(p){const r=await api(`/repos/${gh.login}/${gh.repo}/contents/${pathURL(p)}`);return r?{sha:r.sha,text:dec(r.content||'')}:null}
-async function putFile(p,text,msg){
- const old=await getFile(p);
- if(old&&old.text===text)return;
- await api(`/repos/${gh.login}/${gh.repo}/contents/${pathURL(p)}`,{method:'PUT',body:JSON.stringify({message:msg,content:enc(text),...(old?{sha:old.sha}:{})})});
+const uref=()=>fb.F.doc(fb.db,'users',user.uid);
+const tref=code=>fb.F.doc(fb.db,'users',user.uid,'answers',code);
+async function sync(){
+ const {getDocs,getDoc,collection}=fb.F;
+ const remote={};
+ (await getDocs(collection(fb.db,'users',user.uid,'answers'))).forEach(d=>Object.assign(remote,d.data().items||{}));
+ const meta=(await getDoc(uref())).data()||{};
+ const up=new Set();
+ for(const [no,v] of Object.entries(remote)){const l=mem.answers[no];if(!l||(v.d||'')>=(l.d||''))mem.answers[no]=v}
+ for(const [no,v] of Object.entries(mem.answers)){const r=remote[no];if(!r||r.a!==v.a)up.add(codeOf(no))}
+ const days=[...new Set([...mem.days,...(meta.days||[])])].sort();
+ const daysChanged=days.length!==(meta.days||[]).length;
+ mem.days=days;saveLocal();
+ if(up.size||daysChanged)await pushServer(up);
 }
-function merge(remote){
- if(!remote)return;
- for(const [no,v] of Object.entries(remote.answers||{})){const l=mem.answers[no];if(!l||(v.d||'')>(l.d||''))mem.answers[no]=v}
- mem.days=[...new Set([...mem.days,...(remote.days||[])])].sort();
+async function pushServer(codes){
+ const {setDoc,serverTimestamp}=fb.F;
+ for(const c of codes){
+  const items={};for(const [no,v] of Object.entries(mem.answers))if(codeOf(no)===c&&answered(no))items[no]=v;
+  await setDoc(tref(c),{items,updated:serverTimestamp()});
+ }
+ await setDoc(uref(),{days:mem.days,updated:serverTimestamp()},{merge:true});
 }
-let pulled=false;
-async function pull(){
- if(!gh||pulled)return;
- try{const f=await getFile(DIR+'/answers.json');if(f)merge(JSON.parse(f.text));saveLocal();pulled=true}catch(e){console.error(e)}
-}
-const fileName=t=>`${t.code}_${t.name.replace(/[^0-9A-Za-z가-힣]+/g,'_').replace(/_+$/,'')}.md`;
-async function topicMd(t){
- const qs=await loadQ(t.code);const n=qs.filter(q=>answered(q.no)).length;
- let s=`# ${t.code} ${t.name} — 백문백답\n요약: ${t.name}에 대한 단답형 질문과 답. ${n}/100 답함.\n\n`;
- for(const q of qs){const a=mem.answers[q.no];if(!answered(q.no))continue;s+=`## ${q.no}\nQ. ${q.q}\nA. ${a.a}  (${a.d})\n\n`}
- return s;
-}
-async function push(touched){
- const data={version:1,updated:new Date().toISOString(),answers:mem.answers,days:mem.days};
- await putFile(DIR+'/answers.json',JSON.stringify(data,null,1),'백문백답 답 저장 '+ymd());
- for(const code of touched){const t=topicOf(code);await putFile(DIR+'/'+fileName(t),await topicMd(t),`${t.code} ${t.name} 기록 업데이트`)}
-}
-
-/* ---------- GitHub 로그인 (Firebase) ---------- */
 async function login(){
- if(!FB_CONFIG){toast('로그인은 곧 열려요');return}
- const btn=$('#ghLogin');btn.disabled=true;
+ if(!fb){toast('로그인은 곧 열려요');return}
+ const b=$('#gLogin');b.disabled=true;
  try{
-  const V='10.12.2';
-  const {initializeApp}=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
-  const {getAuth,GithubAuthProvider,signInWithPopup}=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
-  const provider=new GithubAuthProvider();provider.addScope('repo');
-  const res=await signInWithPopup(getAuth(initializeApp(FB_CONFIG)),provider);
-  const token=GithubAuthProvider.credentialFromResult(res).accessToken;
-  gh={token,login:'',repo:REPO};
-  const me=await api('/user');gh.login=me.login;
-  const repo=await api(`/repos/${gh.login}/${REPO}`);
-  if(!repo){gh=null;toast(`${REPO} 저장소가 없어요. 먼저 만들어 주세요`);location.hash='#/step2';return}
-  store.set('gh',gh);await pull();
-  location.hash='#/custom';
- }catch(e){
-  console.error(e);gh=null;
-  toast(String(e.code||'').includes('popup')?'팝업이 막혔어요. 팝업을 허용해 주세요':'로그인하지 못했어요. 다시 시도해 주세요');
- }finally{if(btn)btn.disabled=false}
+  const r=await fb.AU.signInWithPopup(fb.auth,new fb.AU.GoogleAuthProvider());
+  user=r.user;await sync();location.hash='#/today';
+ }catch(e){console.error(e);toast(String(e.code||'').includes('popup')?'팝업이 막혔어요. 팝업을 허용해 주세요':'로그인하지 못했어요. 다시 시도해 주세요')}
+ finally{b.disabled=false}
+}
+async function logout(){if(fb)await fb.AU.signOut(fb.auth);user=null;toast('로그아웃했어요');location.hash='#/'}
+
+/* ---------- 파일로 내보내기 ---------- */
+const fname=t=>`${t.code}_${t.name.replace(/[^0-9A-Za-z가-힣]+/g,'_').replace(/_+$/,'')}`;
+async function exportFile(){
+ const b=$('#exBtn');b.disabled=true;
+ try{
+  await loadTopics();
+  if(!window.JSZip)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+  const zip=new JSZip();const today=ymd();
+  let all=`# 나에 대한 기록 (WhoamI 백문백답)\n내보낸 날: ${today}\n답한 질문: ${Object.keys(mem.answers).filter(answered).length}개\n\n`;
+  for(const t of allTopics()){
+   const qs=(await loadQ(t.code)).filter(q=>answered(q.no));if(!qs.length)continue;
+   let body='';
+   for(const q of qs){const a=mem.answers[q.no];body+=`- ${q.no} ${q.q}\n  → ${a.a} (${a.d})\n`}
+   all+=`## ${t.code} ${t.name}\n\n${body}\n`;
+   zip.file(`주제별/${fname(t)}.md`,`# ${t.code} ${t.name}\n\n${body}`);
+  }
+  zip.file('전체_기록.md',all);
+  zip.file('data.json',JSON.stringify({app:'WhoamI',version:1,exported:today,answers:mem.answers,days:mem.days},null,1));
+  zip.file('README.md',`# WhoamI 기록\n- 전체_기록.md: AI에게 그대로 주면 돼요. "이건 나에 대한 기록이야"라고 말해 주세요.\n- 주제별/: 주제마다 나눈 파일\n- data.json: 데이터 원본\n`);
+  const blob=await zip.generateAsync({type:'blob'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`WhoamI_기록_${today}.zip`;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ }catch(e){console.error(e);toast('파일을 만들지 못했어요')}
+ finally{b.disabled=false}
 }
 
 function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const back=to=>`<div class="nav"><a class="back" href="#/${to}" aria-label="뒤로">${BACK}</a></div>`;
+const nav=(to,label)=>`<div class="nav"><span class="gt logo">WhoamI</span><a href="#/${to}">${label}</a></div>`;
 
 /* ---------- 화면 ---------- */
 const S={};
 S['']=()=>`
 <div class="nav"><span class="gt logo">WhoamI</span></div>
 <h1>매일 20개 질문에 답하면<br>나에 대한 기록이 쌓여요</h1>
-<p class="sub">기록은 내 저장소에만 저장돼요.</p>
-<div class="list">
- <div class="li"><span class="n">1</span>GitHub 가입</div>
- <div class="li"><span class="n">2</span>저장소 만들기</div>
- <div class="li"><span class="n">3</span>로그인하고 답하기</div>
-</div>
+<p class="sub">쌓인 기록은 언제든 파일로 꺼낼 수 있어요.</p>
 <div class="grow"></div>
 <div class="foot">
- <a class="btn" href="#/${gh?'today':'step1'}">${gh?'오늘의 질문':'시작하기'}</a>
- ${!gh&&Object.keys(mem.answers).length?'<a class="btn3" href="#/today">이어서 답하기</a>':''}
+ <a class="btn" href="#/${user?'today':'login'}">${user?'오늘의 질문':'시작하기'}</a>
+ ${!user&&Object.keys(mem.answers).length?'<a class="btn3" href="#/today">이어서 답하기</a>':''}
 </div>`;
 
-S.step1=()=>`
-${back('')}
-<h1>GitHub에 가입해 주세요</h1>
-<p class="sub">기록을 보관할 무료 저장 공간이에요.</p>
+S.login=()=>{if(user){location.hash='#/today';return ''}return `
+<div class="nav"><a class="back" href="#/" aria-label="뒤로">${BACK}</a></div>
+<h1>로그인하면<br>기록이 저장돼요</h1>
+<p class="sub">다른 기기에서도 이어서 할 수 있어요.</p>
 <div class="grow"></div>
 <div class="foot">
- <a class="btn2" href="https://github.com/signup" target="_blank" rel="noopener">가입하러 가기</a>
- <a class="btn" href="#/step2">가입했어요</a>
-</div>`;
-
-S.step2=()=>`
-${back('step1')}
-<h1>저장소를 만들어 주세요</h1>
-<p class="sub">열린 화면에서 아래처럼 두고 만들기를 누르면 돼요.</p>
-<div class="kv"><div><span>이름</span><b>${REPO}</b></div><div><span>공개 범위</span><b>Private</b></div></div>
-<div class="grow"></div>
-<div class="foot">
- <a class="btn2" href="https://github.com/new?name=${REPO}&visibility=private" target="_blank" rel="noopener">만들러 가기</a>
- <a class="btn" href="#/step3">만들었어요</a>
-</div>`;
-
-S.step3=()=>`
-${back('step2')}
-<h1>GitHub로 로그인해 주세요</h1>
-<p class="sub">답이 내 저장소에 바로 저장돼요.</p>
-<div class="grow"></div>
-<div class="foot">
- <p class="note">이 사이트는 내 답을 따로 보관하지 않아요.</p>
- <button class="btn dark" id="ghLogin">${GH}GitHub로 로그인</button>
- <a class="btn3" href="#/custom">로그인 없이 둘러보기</a>
-</div>`;
-
-S.custom=()=>{
- const line=`WhoamI 맞춤 질문 켜 줘. 내 저장소는 ${gh?gh.login:'[내 아이디]'}/${REPO}야.`;
- return `
-${back('step3')}
-<h1>Claude를 쓰고 있다면<br>맞춤 질문을 켤 수 있어요</h1>
-<p class="sub">아래 문장을 Claude에 붙여 넣으면 돼요.</p>
-<div class="copy" id="cp">${esc(line)}</div>
-<div class="grow"></div>
-<div class="foot">
- <button class="btn2" id="cpBtn">문장 복사</button>
- <a class="btn" href="#/today">다음</a>
+ <button class="btn white" id="gLogin">${G}Google로 계속하기</button>
+ <a class="btn3" href="#/today">로그인 없이 둘러보기</a>
 </div>`};
 
 S.today=async()=>{
- await loadTopics();await pull();
+ await loadTopics();
  const td=await pickToday();
  const qs=await Promise.all(td.nos.map(findQ));
  const d=new Date();
  if(!qs.length)return `${nav('db','내 기록')}<h1>모든 질문에 답했어요</h1>`;
- const codes=[...new Set(td.nos.map(n=>n.split('-')[0]))];
- const head=codes.map(c=>c+' '+topicOf(c).name).join(' · ');
+ const head=[...new Set(td.nos.map(codeOf))].map(c=>c+' '+topicOf(c).name).join(' · ');
  return `
 ${nav('db','내 기록')}
 <p class="date">${d.getMonth()+1}월 ${d.getDate()}일 · ${esc(head)}</p>
@@ -256,14 +217,14 @@ ${qs.map(q=>`<label class="q"><span class="qno">${q.no}</span><span class="qt">$
 <div class="foot">
  <p class="note">다 못 채워도 괜찮아요. 남은 질문은 내일 다시 나와요.</p>
  <button class="btn" id="saveBtn">저장하기</button>
- <p class="note">${gh?`${esc(gh.login)}/${REPO}에 저장돼요`:'로그인 전이라 이 기기에만 저장돼요'}</p>
+ ${user?'':'<p class="note">로그인 전이라 이 기기에만 저장돼요 · <a href="#/login">로그인</a></p>'}
 </div>`};
 
 S.db=async()=>{
- await loadTopics();await pull();
+ await loadTopics();
  const n=Object.keys(mem.answers).filter(answered).length;
  let streak=0;{const d=new Date();if(!mem.days.includes(ymd(d)))d.setDate(d.getDate()-1);while(mem.days.includes(ymd(d))){streak++;d.setDate(d.getDate()-1)}}
- const cnt=c=>Object.keys(mem.answers).filter(k=>k.startsWith(c+'-')&&answered(k)).length;
+ const cnt=c=>Object.keys(mem.answers).filter(k=>codeOf(k)===c&&answered(k)).length;
  const tps=allTopics();
  return `
 ${nav('today','오늘의 질문')}
@@ -273,21 +234,21 @@ ${nav('today','오늘의 질문')}
  <div class="stat"><b>${streak}일</b><small>연속</small></div>
  <div class="stat"><b>${tps.filter(t=>cnt(t.code)>=100).length}/${tps.length}</b><small>끝낸 주제</small></div>
 </div>
-${TOPICS.groups.map(g=>`<p class="sec">${esc(g.name.split(" — ")[0])}</p><div class="rows">`+g.topics.map(t=>`<div class="r"><span><span class="c">${t.code}</span>${esc(t.name)}</span><span class="v">${cnt(t.code)}/100</span></div>`).join('')+'</div>').join('')}
-<div style="height:16px"></div>`};
-
-function nav(to,label){return `<div class="nav"><span class="gt logo">WhoamI</span><a href="#/${to}">${label}</a></div>`}
+<div class="foot" style="margin-top:14px"><button class="btn2" id="exBtn" ${n?'':'disabled'}>파일로 내보내기</button></div>
+${TOPICS.groups.map(g=>`<p class="sec">${esc(g.name.split(' — ')[0])}</p><div class="rows">`+g.topics.map(t=>`<div class="r"><span><span class="c">${t.code}</span>${esc(t.name)}</span><span class="v">${cnt(t.code)}/100</span></div>`).join('')+'</div>').join('')}
+<div class="foot">${user?`<p class="note">${esc(user.email||'')}</p><button class="btn3" id="outBtn">로그아웃</button>`:'<a class="btn3" href="#/login">로그인</a>'}</div>`};
 
 /* ---------- 라우터 ---------- */
 async function render(){
  const r=(location.hash.replace(/^#\/?/,'')||'').split('?')[0];
- try{app.innerHTML=await (S[r]||S[''])()}catch(e){console.error(e);app.innerHTML=`${nav('','처음으로')}<h1>불러오지 못했어요</h1><p class="sub">새로고침해 주세요.</p>`}
+ try{const h=await (S[r]||S[''])();if(h)app.innerHTML=h}catch(e){console.error(e);app.innerHTML=`${nav('','처음으로')}<h1>불러오지 못했어요</h1><p class="sub">새로고침해 주세요.</p>`}
  window.scrollTo(0,0);bind(r);
 }
 function grow(t){t.style.height='auto';t.style.height=t.scrollHeight+'px'}
 function bind(r){
- const gl=$('#ghLogin');if(gl)gl.onclick=login;
- const cb=$('#cpBtn');if(cb)cb.onclick=async()=>{try{await navigator.clipboard.writeText($('#cp').textContent);toast('복사했어요')}catch(e){toast('길게 눌러 복사해 주세요')}};
+ const gl=$('#gLogin');if(gl)gl.onclick=login;
+ const ex=$('#exBtn');if(ex)ex.onclick=exportFile;
+ const ob=$('#outBtn');if(ob)ob.onclick=logout;
  if(r!=='today')return;
  const tas=[...document.querySelectorAll('.qi')];
  const upd=()=>{const d=tas.filter(t=>t.value.trim()).length;$('#mt').style.width=(d/tas.length*100)+'%';$('#mc').textContent=d+' / '+tas.length};
@@ -296,20 +257,20 @@ function bind(r){
  sb.onclick=async()=>{
   const now=ymd();let k=0;const touched=new Set();
   tas.forEach(t=>{const v=t.value.trim(),no=t.dataset.no,old=(mem.answers[no]||{}).a||'';
-   if(v){if(v!==old){mem.answers[no]={a:v,d:now};touched.add(no.split('-')[0])}k++}
-   else if(old){delete mem.answers[no];touched.add(no.split('-')[0])}});
+   if(v){if(v!==old){mem.answers[no]={a:v,d:now};touched.add(codeOf(no))}k++}
+   else if(old){delete mem.answers[no];touched.add(codeOf(no))}});
   if(!k){toast('한 개 이상 답해 주세요');return}
   if(!mem.days.includes(now))mem.days.push(now);
   saveLocal();
-  if(!gh){toast('저장했어요');return}
+  if(!user){toast('저장했어요');return}
   sb.disabled=true;sb.textContent='저장 중…';
-  try{const f=await getFile(DIR+'/answers.json');if(f)merge(JSON.parse(f.text));await push(touched);toast('저장했어요')}
-  catch(e){console.error(e);toast(e.message==='auth'?'다시 로그인해 주세요':'저장소에 저장하지 못했어요. 이 기기에는 저장됐어요')}
+  try{await pushServer(touched);toast('저장했어요')}
+  catch(e){console.error(e);toast('서버에 저장하지 못했어요. 이 기기에는 저장됐어요')}
   finally{sb.disabled=false;sb.textContent='저장하기'}
  };
 }
 window.addEventListener('hashchange',render);
-render();
+initFB().catch(e=>console.error(e)).finally(render);
 </script>
 </body>
 </html>

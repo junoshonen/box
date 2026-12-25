@@ -1,6 +1,6 @@
 // Match simulation. Pure logic (no DOM): the host runs it, and tests run it headless.
 // Team 0 attacks toward +x (its goal is at x=0), team 1 attacks toward -x.
-import { FORMATIONS } from './formations.js?v=2';
+import { FORMATIONS } from './formations.js?v=3';
 
 export const L = 105, Wd = 68, GZ0 = 30.34, GZ1 = 37.66, GH = 2.44, G = 9.8, DT = 1 / 60;
 export const MATCH_SECONDS = 180;

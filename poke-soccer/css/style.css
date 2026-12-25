@@ -5,6 +5,10 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 body { font: 500 calc(var(--u) * 3.6)/1.2 "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
 .hidden { display: none !important; }
+/* touch-action is not inherited past a scroll container, so say it everywhere: no browser panning inside the app */
+#app, #app * { touch-action: none; }
+.plist, .plist * { touch-action: pan-y; }
+.forms, .forms * { touch-action: pan-x; }
 
 #app { position: fixed; inset: 0; background: var(--navy); overflow: hidden; }
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; }

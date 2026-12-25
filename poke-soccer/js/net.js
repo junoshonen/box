@@ -7,7 +7,7 @@ const SLOTS = 5;
 // a few public STUN servers (to find a direct path) and PeerJS's public relay as the fallback
 const ICE = { iceServers: [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
-  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'], username: 'peerjs', credential: 'peerjsp' },
 ], sdpSemantics: 'unified-plan' };
 
 function peerOptions() {
@@ -26,11 +26,33 @@ function log(...a) {
   const lines = (el.textContent ? el.textContent.split('\n') : []).concat(((performance.now() - T0) / 1000).toFixed(1) + ' ' + a.join(' ')).slice(-14);
   el.textContent = lines.join('\n');
 }
+// debug only: which kinds of paths this device found, and which one the match ended up on
+function candSummary(pc) {
+  const sdp = (pc.localDescription && pc.localDescription.sdp) || '', n = {};
+  for (const m of sdp.matchAll(/a=candidate:\S+ \d+ (\S+) \d+ \S+ \d+ typ (\S+)/g)) { const k = m[2] + '/' + m[1].toLowerCase(); n[k] = (n[k] || 0) + 1; }
+  return Object.keys(n).map((k) => k + ' ' + n[k]).join(', ') || 'none';
+}
+async function logPath(pc, tag) {
+  try {
+    const st = await pc.getStats(); let pair = null;
+    st.forEach((r) => { if (r.type === 'candidate-pair' && r.state === 'succeeded' && (r.nominated || r.selected) && !pair) pair = r; });
+    if (!pair) return;
+    const l = st.get(pair.localCandidateId), r = st.get(pair.remoteCandidateId);
+    log(tag, 'path', (l && l.candidateType) + '>' + (r && r.candidateType), (l && (l.relayProtocol || l.protocol)) || '', Math.round((pair.currentRoundTripTime || 0) * 1000) + 'ms');
+  } catch (e) { /* no stats */ }
+}
 function watch(c, tag) {
   let n = 0;
   const t = setInterval(() => {
     const pc = c.peerConnection;
-    if (pc && !pc.__w) { pc.__w = 1; pc.addEventListener('iceconnectionstatechange', () => log(tag, 'ice', pc.iceConnectionState)); pc.addEventListener('icegatheringstatechange', () => log(tag, 'gather', pc.iceGatheringState)); log(tag, 'pc', pc.iceConnectionState); }
+    if (pc && !pc.__w) {
+      pc.__w = 1;
+      pc.addEventListener('iceconnectionstatechange', () => { log(tag, 'ice', pc.iceConnectionState); if (pc.iceConnectionState === 'connected') setTimeout(() => logPath(pc, tag), 400); });
+      pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') log(tag, 'found', candSummary(pc)); });
+      log(tag, 'pc', pc.iceConnectionState);
+      if (pc.iceGatheringState === 'complete') log(tag, 'found', candSummary(pc));
+      if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') setTimeout(() => logPath(pc, tag), 400);
+    }
     if (++n > 40 || (pc && pc.__w)) clearInterval(t);
   }, 100);
 }
@@ -89,7 +111,8 @@ export class Net {
   attach(c, role, onBusy) {
     this.conn = c; this.role = role;
     let ready = c.open;
-    const go = () => { log('matched as', role); if (this.dead) return; this.on.matched(role); };
+    let went = false;
+    const go = () => { if (went) return; went = true; log('matched as', role); if (this.dead) return; this.on.matched(role); };
     c.on('data', (d) => {
       let m; try { m = typeof d === 'string' ? JSON.parse(d) : JSON.parse(new TextDecoder().decode(d)); } catch (e) { return; }
       if (m[0] === 'busy') { this.conn = null; try { c.close(); } catch (e) { /* ignore */ } if (onBusy) onBusy(); return; }

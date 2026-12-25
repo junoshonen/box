@@ -1,10 +1,12 @@
 // Broadcast-style 3D pitch with upright 2D Pokémon (three.js).
 import * as THREE from '../vendor/three.module.min.js';
-import { img } from './data.js?v=5';
-import { L, Wd, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD } from './sim.js?v=5';
+import { img } from './data.js?v=6';
+import { L, Wd, K, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD } from './sim.js?v=6';
 
 const BLUE = 0x2a6cf0, RED = 0xe63a33, YEL = 0xffe640;
-const BALL_R = 0.34;   // drawn larger than a real ball so it reads on a phone
+const BALL_R = 0.36;   // drawn larger than a real ball so it reads on a phone
+// camera: distance to the spot it looks at, how steeply it looks down, how far past the goal line / touchlines it may show
+const CAM_D = 138, CAM_TILT = 38 * Math.PI / 180, CAM_OUT = 10, CAM_NEAR = 8, CAM_FAR = 12;
 
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function tex(c, repeat) {
@@ -15,23 +17,23 @@ function tex(c, repeat) {
 }
 
 function pitchTexture() {
-  const W = 2048, H = Math.round(W * Wd / L), c = canvas(W, H), g = c.getContext('2d'), s = W / L;
-  for (let i = 0; i < 20; i++) { g.fillStyle = i % 2 ? '#2b8a32' : '#36a03d'; g.fillRect(Math.floor(i * W / 20), 0, Math.ceil(W / 20) + 1, H); }
-  for (let i = 0; i < 26000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.045)'; g.fillRect(Math.random() * W, Math.random() * H, 2, 1 + Math.random() * 3); }
-  const Y = (z) => (Wd - z) * s, X = (x) => x * s;
-  g.strokeStyle = 'rgba(248,252,248,.95)'; g.fillStyle = 'rgba(248,252,248,.95)'; g.lineWidth = 0.2 * s;
+  const W = 3072, H = Math.round(W * Wd / L), c = canvas(W, H), g = c.getContext('2d'), s = W / L, N = 24;
+  for (let i = 0; i < N; i++) { g.fillStyle = i % 2 ? '#2b8a32' : '#36a03d'; g.fillRect(Math.floor(i * W / N), 0, Math.ceil(W / N) + 1, H); }
+  for (let i = 0; i < 52000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.045)'; g.fillRect(Math.random() * W, Math.random() * H, 2, 1 + Math.random() * 3); }
+  const Y = (z) => (Wd - z) * s, X = (x) => x * s, m = (v) => v * K * s;      // m(): a real-pitch length in texture pixels
+  g.strokeStyle = 'rgba(248,252,248,.95)'; g.fillStyle = 'rgba(248,252,248,.95)'; g.lineWidth = 0.27 * s;
   const lw = g.lineWidth / 2;
   g.strokeRect(lw, lw, W - 2 * lw, H - 2 * lw);
   g.beginPath(); g.moveTo(X(L / 2), 0); g.lineTo(X(L / 2), H); g.stroke();
-  g.beginPath(); g.arc(X(L / 2), Y(Wd / 2), 9.15 * s, 0, 7); g.stroke();
-  g.beginPath(); g.arc(X(L / 2), Y(Wd / 2), 0.32 * s, 0, 7); g.fill();
+  g.beginPath(); g.arc(X(L / 2), Y(Wd / 2), m(9.15), 0, 7); g.stroke();
+  g.beginPath(); g.arc(X(L / 2), Y(Wd / 2), 0.45 * s, 0, 7); g.fill();
   for (const [gx, d] of [[0, 1], [L, -1]]) {
-    g.strokeRect(Math.min(X(gx), X(gx + d * 16.5)) + (d > 0 ? lw : 0), Y(54.16), 16.5 * s - lw, 40.32 * s);
-    g.strokeRect(Math.min(X(gx), X(gx + d * 5.5)) + (d > 0 ? lw : 0), Y(43.16), 5.5 * s - lw, 18.32 * s);
-    g.beginPath(); g.arc(X(gx + d * 11), Y(Wd / 2), 0.3 * s, 0, 7); g.fill();
+    g.strokeRect(Math.min(X(gx), X(gx + d * 16.5 * K)) + (d > 0 ? lw : 0), Y(Wd / 2) - m(20.16), m(16.5) - lw, m(40.32));
+    g.strokeRect(Math.min(X(gx), X(gx + d * 5.5 * K)) + (d > 0 ? lw : 0), Y(Wd / 2) - m(9.16), m(5.5) - lw, m(18.32));
+    g.beginPath(); g.arc(X(gx + d * 11 * K), Y(Wd / 2), 0.42 * s, 0, 7); g.fill();
     const a = Math.acos(5.5 / 9.15);
-    g.beginPath(); g.arc(X(gx + d * 11), Y(Wd / 2), 9.15 * s, d > 0 ? -a : Math.PI - a, d > 0 ? a : Math.PI + a); g.stroke();
-    for (const z of [0, Wd]) { g.beginPath(); g.arc(X(gx), Y(z), 1 * s, 0, 7); g.stroke(); }
+    g.beginPath(); g.arc(X(gx + d * 11 * K), Y(Wd / 2), m(9.15), d > 0 ? -a : Math.PI - a, d > 0 ? a : Math.PI + a); g.stroke();
+    for (const z of [0, Wd]) { g.beginPath(); g.arc(X(gx), Y(z), m(1), 0, 7); g.stroke(); }
   }
   return tex(c);
 }
@@ -257,7 +259,7 @@ export class View {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0a0e1a);
     this.cam = new THREE.PerspectiveCamera(17, 2, 1, 900);
-    this.camX = L / 2; this.camZ = Wd / 2;
+    this.camX = L / 2; this.camZ = Wd / 2; this.snap = true; this.tanH = Math.tan(15.5 * Math.PI / 180);
     this.mirror = false;
     this.players = [];
     this.v3 = new THREE.Vector3();
@@ -278,36 +280,36 @@ export class View {
 
   buildStadium() {
     const sc = this.scene;
-    const apron = new THREE.Mesh(new THREE.PlaneGeometry(400, 300), new THREE.MeshBasicMaterial({ color: 0x1d5a26 }));
+    const apron = new THREE.Mesh(new THREE.PlaneGeometry(400 * K, 300 * K), new THREE.MeshBasicMaterial({ color: 0x1d5a26 }));
     apron.rotation.x = -Math.PI / 2; apron.position.set(L / 2, -0.03, -Wd / 2); sc.add(apron);
     const pitch = new THREE.Mesh(new THREE.PlaneGeometry(L, Wd), new THREE.MeshBasicMaterial({ map: pitchTexture() }));
     pitch.rotation.x = -Math.PI / 2; pitch.position.set(L / 2, 0, -Wd / 2); sc.add(pitch);
 
     // stands: far side and both ends
     const crowd = crowdTexture(), rows = 70, rise = 0.42 * rows, run = 0.8 * rows, slope = Math.hypot(rise, run);
-    const farZ = -(Wd + 6.5), x0 = -70, x1 = L + 70, endX = 5.5;
+    const farZ = -(Wd + 7.5), x0 = -70, x1 = L + 70, endX = 6.5, nearZ = 46;
     const mk = (a, b, c2, d, wid) => { const m = quad(a, b, c2, d, tex(crowd, [wid / 29.7, slope / 28.9])); m.material.color.setScalar(0.78); sc.add(m); };
     mk([x0, 1.35, farZ], [x1, 1.35, farZ], [x1, 1.35 + rise, farZ - run], [x0, 1.35 + rise, farZ - run], x1 - x0);
-    mk([L + endX, 1.35, 40], [L + endX, 1.35, farZ], [L + endX + run, 1.35 + rise, farZ], [L + endX + run, 1.35 + rise, 40], 40 - farZ);
-    mk([-endX, 1.35, farZ], [-endX, 1.35, 40], [-endX - run, 1.35 + rise, 40], [-endX - run, 1.35 + rise, farZ], 40 - farZ);
+    mk([L + endX, 1.35, nearZ], [L + endX, 1.35, farZ], [L + endX + run, 1.35 + rise, farZ], [L + endX + run, 1.35 + rise, nearZ], nearZ - farZ);
+    mk([-endX, 1.35, farZ], [-endX, 1.35, nearZ], [-endX - run, 1.35 + rise, nearZ], [-endX - run, 1.35 + rise, farZ], nearZ - farZ);
     sc.add(quad([x0, 0, farZ], [x1, 0, farZ], [x1, 1.35, farZ], [x0, 1.35, farZ], null, 0x161b2a));
-    sc.add(quad([L + endX, 0, 40], [L + endX, 0, farZ], [L + endX, 1.35, farZ], [L + endX, 1.35, 40], null, 0x10141f));
-    sc.add(quad([-endX, 0, farZ], [-endX, 0, 40], [-endX, 1.35, 40], [-endX, 1.35, farZ], null, 0x10141f));
+    sc.add(quad([L + endX, 0, nearZ], [L + endX, 0, farZ], [L + endX, 1.35, farZ], [L + endX, 1.35, nearZ], null, 0x10141f));
+    sc.add(quad([-endX, 0, farZ], [-endX, 0, nearZ], [-endX, 1.35, nearZ], [-endX, 1.35, farZ], null, 0x10141f));
     // LED boards
-    const bt = boardTexture(), bz = -(Wd + 3.6);
-    sc.add(quad([-4, 0, bz], [L + 4, 0, bz], [L + 4, 1.05, bz], [-4, 1.05, bz], tex(bt, [3.36, 1])));
-    sc.add(quad([L + 3.6, 0, 8], [L + 3.6, 0, bz], [L + 3.6, 1.05, bz], [L + 3.6, 1.05, 8], tex(bt, [2.37, 1])));
-    sc.add(quad([-3.6, 0, bz], [-3.6, 0, 8], [-3.6, 1.05, 8], [-3.6, 1.05, bz], tex(bt, [2.37, 1])));
+    const bt = boardTexture(), bz = -(Wd + 4.2), bh = 1.35, bx = 4.6;
+    sc.add(quad([-bx, 0, bz], [L + bx, 0, bz], [L + bx, bh, bz], [-bx, bh, bz], tex(bt, [3.36 * K * 0.8, 1])));
+    sc.add(quad([L + bx, 0, 8], [L + bx, 0, bz], [L + bx, bh, bz], [L + bx, bh, 8], tex(bt, [2.37 * K * 0.8, 1])));
+    sc.add(quad([-bx, 0, bz], [-bx, 0, 8], [-bx, bh, 8], [-bx, bh, bz], tex(bt, [2.37 * K * 0.8, 1])));
 
     // goals
     const white = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
     const nt = netTexture();
     for (const [gx, d] of [[0, -1], [L, 1]]) {
-      const post = (z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, GH, 10), white); m.position.set(gx, GH / 2, -z); sc.add(m); };
+      const post = (z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, GH, 10), white); m.position.set(gx, GH / 2, -z); sc.add(m); };
       post(GZ0); post(GZ1);
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, GZ1 - GZ0 + 0.18, 10), white);
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, GZ1 - GZ0 + 0.26, 10), white);
       bar.rotation.x = Math.PI / 2; bar.position.set(gx, GH, -Wd / 2); sc.add(bar);
-      const bx = gx + d * 2.0, tx = gx + d * 0.9;
+      const bx = gx + d * 2.0 * K, tx = gx + d * 0.9 * K;
       const net = (a, b, c2, e, ru, rv) => { const m = quad(a, b, c2, e, tex(nt, [ru, rv])); m.material.transparent = true; m.material.opacity = 0.55; m.material.depthWrite = false; sc.add(m); };
       net([bx, 0, -GZ0], [bx, 0, -GZ1], [tx, GH, -GZ1], [tx, GH, -GZ0], 24, 9);        // back
       net([gx, GH, -GZ0], [gx, GH, -GZ1], [tx, GH, -GZ1], [tx, GH, -GZ0], 24, 3);       // top
@@ -315,8 +317,8 @@ export class View {
       net([gx, 0, -GZ1], [bx, 0, -GZ1], [tx, GH, -GZ1], [gx, GH, -GZ1], 6, 8);          // far side
     }
     for (const [x, z] of [[0, 0], [L, 0], [0, Wd], [L, Wd]]) { // corner flags
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 6), white); pole.position.set(x, 0.8, -z); sc.add(pole);
-      const flag = quad([x, 1.6, -z], [x + (x ? -0.7 : 0.7), 1.38, -z], [x, 1.15, -z], [x, 1.15, -z], null, YEL); sc.add(flag);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), white); pole.position.set(x, 1.2, -z); sc.add(pole);
+      const flag = quad([x, 2.4, -z], [x + (x ? -1.05 : 1.05), 2.07, -z], [x, 1.72, -z], [x, 1.72, -z], null, YEL); sc.add(flag);
     }
   }
 
@@ -331,7 +333,7 @@ export class View {
 
   // teams: [[{id, ht} x11], [...]], myTeam: 0 | 1 (team 1 sees the pitch turned round so it also attacks to the right)
   async setTeams(teams, myTeam) {
-    this.mirror = myTeam === 1;
+    this.mirror = myTeam === 1; this.snap = true;
     for (const p of this.players) { this.scene.remove(p.g); p.mat.dispose(); for (const t of p.tx) t.dispose(); }
     this.players = [];
     const shTex = tex(shadowTexture());
@@ -378,6 +380,7 @@ export class View {
     this.cam.aspect = aspect;
     this.cam.fov = Math.min(27, Math.max(13.5, 2 * Math.atan(Math.tan(15.5 * Math.PI / 180) / aspect) * 180 / Math.PI));
     this.cam.updateProjectionMatrix();
+    this.tanH = Math.tan(this.cam.fov * Math.PI / 360) * aspect;      // half of what the camera takes in sideways
     this.fx.mat.uniforms.uScale.value = this.r.getDrawingBufferSize(new THREE.Vector2()).y / (2 * Math.tan(this.cam.fov * Math.PI / 360));
   }
 
@@ -418,12 +421,14 @@ export class View {
     const me = vs.ctrl;
     if (me >= 0 && P[me]) { this.ring.visible = true; this.ring.position.set(P[me].g.position.x, 0.05, P[me].g.position.z); } else this.ring.visible = false;
 
-    // camera: slides along the touchline with the ball, a touch behind it
-    const k = 1 - Math.exp(-dt * 4.6);
-    this.camX += (Math.min(L - 27, Math.max(27, bx)) - this.camX) * k;
-    this.camZ += (bz - this.camZ) * k;
-    this.cam.position.set(this.camX, 34, 72 - (this.camZ - Wd / 2) * 0.12);
-    this.cam.lookAt(this.camX + (bx - this.camX) * 0.2, 0, -(30 + (this.camZ - Wd / 2) * 0.28));
+    // camera: high behind the near touchline, looking down at the ball and following it along and across the pitch
+    const k = 1 - Math.exp(-dt * 4.2), half = CAM_D * this.tanH;
+    const tx = Math.min(L + CAM_OUT - half, Math.max(half - CAM_OUT, bx)), tz = Math.min(Wd - CAM_FAR, Math.max(CAM_NEAR, bz - 5));
+    if (this.snap) { this.camX = tx; this.camZ = tz; this.snap = false; }
+    this.camX += (tx - this.camX) * k;
+    this.camZ += (tz - this.camZ) * k;
+    this.cam.position.set(this.camX, CAM_D * Math.sin(CAM_TILT), -this.camZ + CAM_D * Math.cos(CAM_TILT));
+    this.cam.lookAt(this.camX, 0, -this.camZ);
     this.fx.update(dt);
     this.r.render(this.scene, this.cam);
   }

@@ -1,11 +1,11 @@
-import { loadData, DB, monLite } from './data.js?v=5';
-import { initLineup } from './lineup.js?v=5';
-import { FORMATION_NAMES } from './formations.js?v=5';
-import * as sim from './sim.js?v=5';
-import { makeBot, botInput } from './bot.js?v=5';
-import { View } from './render.js?v=5';
-import { Pad } from './input.js?v=5';
-import { Net } from './net.js?v=5';
+import { loadData, DB, monLite } from './data.js?v=6';
+import { initLineup } from './lineup.js?v=6';
+import { FORMATION_NAMES } from './formations.js?v=6';
+import * as sim from './sim.js?v=6';
+import { makeBot, botInput } from './bot.js?v=6';
+import { View } from './render.js?v=6';
+import { Pad } from './input.js?v=6';
+import { Net } from './net.js?v=6';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -158,7 +158,7 @@ function guestFrame(now, dt, r) {
   if (pr.id !== me || st !== 0 || G.phase !== 1 || m < 0.15 || auto) { pr.id = me; pr.x = vs.px[me]; pr.z = vs.pz[me]; pr.vx = pr.vz = 0; pr.live = false; }
   else {
     if (!pr.live) { pr.x = ax; pr.z = az; pr.live = true; }
-    const sp = G.speeds[me], has = La[8] === me, top = (r.spr ? sp[1] : sp[0]) * (has ? 0.95 : 1), n = Math.max(1, m);
+    const sp = G.speeds[me], has = La[8] === me, top = (r.spr ? sp[1] : sp[0]) * (has ? (r.spr ? 0.90 : 0.95) : 1), n = Math.max(1, m);
     let dvx = mx / n * top - pr.vx, dvz = mz / n * top - pr.vz; const a = Math.hypot(dvx, dvz), acc = (r.spr ? (has ? 26 : 32) : 50) * dt;
     if (a > acc) { dvx *= acc / a; dvz *= acc / a; }
     pr.vx += dvx; pr.vz += dvz; pr.x += pr.vx * dt; pr.z += pr.vz * dt;
@@ -180,7 +180,7 @@ function drawMini() {
   g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2;
   g.strokeRect(m, m, w, h);
   g.beginPath(); g.moveTo(m + w / 2, m); g.lineTo(m + w / 2, m + h); g.stroke();
-  g.beginPath(); g.arc(m + w / 2, m + h / 2, 9.15 / sim.L * w, 0, 7); g.stroke();
+  g.beginPath(); g.arc(m + w / 2, m + h / 2, 9.15 / 105 * w, 0, 7); g.stroke();
   g.strokeRect(m, m + h * (13.84 / 68), w * (16.5 / 105), h * (40.32 / 68));
   g.strokeRect(m + w - w * (16.5 / 105), m + h * (13.84 / 68), w * (16.5 / 105), h * (40.32 / 68));
   for (let i = 0; i < 22; i++) {

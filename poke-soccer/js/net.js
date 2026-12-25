@@ -4,10 +4,16 @@
 const PREFIX = 'junoshonen-pokesoccer-1-q';
 const SLOTS = 5;
 
+// a few public STUN servers (to find a direct path) and PeerJS's public relay as the fallback
+const ICE = { iceServers: [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+], sdpSemantics: 'unified-plan' };
+
 function peerOptions() {
   const q = new URLSearchParams(location.search);
   if (q.get('ph')) return { host: q.get('ph'), port: Number(q.get('pp') || 9000), path: q.get('ppath') || '/', secure: q.get('psec') === '1', debug: 0 };
-  return { debug: 0 };
+  return { debug: 0, config: ICE };
 }
 
 // ?debug=1 shows what the connection is doing in a corner of the screen
@@ -57,19 +63,23 @@ export class Net {
     });
   }
 
-  join(slot) {
+  join(slot, tries = 0) {
     if (this.dead) return;
     const peer = this.peer = new Peer(undefined, peerOptions());
     let done = false;
-    const next = () => { if (done || this.dead) return; done = true; clearTimeout(this.timer); try { peer.destroy(); } catch (e) { /* ignore */ } this.retry(() => this.host(slot + 1), slot + 1 >= SLOTS ? 1200 : 50); };
+    const next = (failed) => {
+      if (done || this.dead) return; done = true; clearTimeout(this.timer); try { peer.destroy(); } catch (e) { /* ignore */ }
+      if (failed === true && tries < 2) { if (this.on.status) this.on.status('retry'); this.retry(() => this.join(slot, tries + 1), 300); return; }
+      this.retry(() => this.host(slot + 1), slot + 1 >= SLOTS ? 1200 : 50);
+    };
     log('join', slot);
     peer.on('open', (id) => {
       log('my id', id, '-> connecting');
       const c = peer.connect(PREFIX + slot, { reliable: false, serialization: 'raw' });
       if (DEBUG) watch(c, 'guest');
-      this.timer = setTimeout(() => { log('join timeout'); next(); }, 12000);
+      this.timer = setTimeout(() => { log('join timeout'); next(true); }, 10000);
       c.on('open', () => { log('channel open'); if (done) return; clearTimeout(this.timer); this.attach(c, 'guest', next); });
-      c.on('error', (e) => { log('conn err', e && e.type); next(); });
+      c.on('error', (e) => { log('conn err', e && e.type); next(true); });
     });
     peer.on('error', (e) => { log('join err', e.type); if (this.peer === peer && !this.conn) next(); });
   }

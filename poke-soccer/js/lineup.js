@@ -1,7 +1,7 @@
 // Team building: pick a formation, tap a slot, search a Pokémon, drop it in.
 // A Pokémon with two types also gets a type for each action (shoot / pass / cross / dribble).
-import { DB, img, typeName, typeColor } from './data.js?v=4';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=4';
+import { DB, img, typeName, typeColor } from './data.js?v=5';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=5';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'pokesoccer.lineup.v1';

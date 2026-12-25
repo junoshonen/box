@@ -1,11 +1,11 @@
-import { loadData, DB, monLite } from './data.js?v=4';
-import { initLineup } from './lineup.js?v=4';
-import { FORMATION_NAMES } from './formations.js?v=4';
-import * as sim from './sim.js?v=4';
-import { makeBot, botInput } from './bot.js?v=4';
-import { View } from './render.js?v=4';
-import { Pad } from './input.js?v=4';
-import { Net } from './net.js?v=4';
+import { loadData, DB, monLite } from './data.js?v=5';
+import { initLineup } from './lineup.js?v=5';
+import { FORMATION_NAMES } from './formations.js?v=5';
+import * as sim from './sim.js?v=5';
+import { makeBot, botInput } from './bot.js?v=5';
+import { View } from './render.js?v=5';
+import { Pad } from './input.js?v=5';
+import { Net } from './net.js?v=5';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -51,6 +51,7 @@ function quickMatch(lineup) {
     matched: (role) => { if (role === 'guest') net.send(['hello', myLineup]); },
     data: onNet,
     closed: () => { if (G && !G.over) finish('연결이 끊겼습니다'); else if (!G) { net.close(); quickMatch(myLineup); } },
+    status: (s) => { if (s === 'retry') $('#mtext').textContent = '연결 다시 시도 중'; },
   });
   net.quickMatch();
 }
@@ -62,8 +63,9 @@ function onNet(m) {
     startMatch('host', teams, seed);
   } else if (m[0] === 'start' && net.role === 'guest' && !G) startMatch('guest', [cleanLineup(m[2][0]), cleanLineup(m[2][1])], m[1]);
   else if (!G) return;
-  else if (m[0] === 'i' && G.S) { const g = G.gin; g.mx = +m[1] || 0; g.mz = +m[2] || 0; g.spr = !!m[3]; if (Array.isArray(m[4])) for (const a of m[4]) if (typeof a === 'string' && G.S.inp[1].acts.length < 8) G.S.inp[1].acts.push(a); }
+  else if (m[0] === 'i' && G.S) { G.lastNet = performance.now(); const g = G.gin; g.mx = +m[1] || 0; g.mz = +m[2] || 0; g.spr = !!m[3]; if (Array.isArray(m[4])) for (const a of m[4]) if (typeof a === 'string' && G.S.inp[1].acts.length < 8) G.S.inp[1].acts.push(a); }
   else if (m[0] === 's' && !G.S) {
+    G.lastNet = performance.now();
     if (m[2]) for (const e of m[2]) onEvent(e);
     const sn = G.snaps;                       // the channel is unordered: ignore states older than the newest one
     if (sn.length && m[1][0] <= sn[sn.length - 1].tick) return;
@@ -81,11 +83,11 @@ async function startMatch(role, teams, seed) {
     acc: 0, last: performance.now(), snaps: [], offs: [], gin: { mx: 0, mz: 0, spr: false }, evq: [], sendAt: 0, lastIn: '',
     pred: { id: -1, x: 0, z: 0, vx: 0, vz: 0, fx: 1, fz: 0 },
     vs: { bx: sim.L / 2, by: 0, bz: sim.Wd / 2, owner: -1, ctrl: -1, fx: 0, px: new Float32Array(22), pz: new Float32Array(22), pf: new Uint8Array(22) },
-    time: sim.MATCH_SECONDS, phase: 0, score: [0, 0], lastTeam: my, over: false, endAt: 0, bannerAt: 0, ready: false,
+    time: sim.MATCH_SECONDS, phase: 0, score: [0, 0], lastTeam: my, over: false, endAt: 0, bannerAt: 0, ready: false, lastNet: performance.now() + 4000,
   };
   if (!view) { view = new View($('#cv'), DB.types); pad = new Pad(() => gameRot); addEventListener('resize', fitGame); }
   show('game'); fitGame();
-  $('#banner').classList.add('hidden');
+  $('#banner').classList.add('hidden'); $('#clock').textContent = '00:00'; $('#sc0').textContent = '0'; $('#sc1').textContent = '0'; $('#tag').style.visibility = 'hidden';
   await view.setTeams(lite.map((t) => t.mons), my);
   if (!G) return;
   G.ready = true; G.last = performance.now();
@@ -221,6 +223,7 @@ function frame(now) {
   view.draw(G.vs, dt, now);
   hud(now);
   if (G.phase === 4 && !G.over) { if (!G.endAt) G.endAt = now + 1300; else if (now > G.endAt) finish(''); }
+  if (net && G.role !== 'solo' && !G.over && now - G.lastNet > 6000) finish('연결이 끊겼습니다');   // nothing heard from the other side
 }
 
 function finish(text) {

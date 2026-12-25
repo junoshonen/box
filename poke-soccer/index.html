@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>포켓몬 축구</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+<div id="app">
+
+  <!-- 팀 짜기 -->
+  <section id="lineup" class="screen">
+    <div class="topbar">
+      <div id="forms" class="forms"></div>
+      <button id="qm" class="qm" disabled>퀵 매치</button>
+    </div>
+    <div class="pitchwrap"><div id="lpitch" class="lpitch"></div></div>
+  </section>
+
+  <!-- 포켓몬 고르기 -->
+  <section id="picker" class="sheet hidden">
+    <div class="sheethead">
+      <input id="q" type="search" placeholder="포켓몬 검색" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <button id="pclose" class="xbtn" aria-label="닫기">✕</button>
+    </div>
+    <div id="plist" class="plist"></div>
+  </section>
+
+  <!-- 매칭 -->
+  <section id="matching" class="screen hidden">
+    <div class="spinner"></div>
+    <div id="mtext" class="mtext">상대 찾는 중</div>
+    <button id="mcancel" class="xbtn big" aria-label="취소">✕</button>
+  </section>
+
+  <!-- 경기 -->
+  <section id="game" class="screen hidden">
+    <canvas id="cv"></canvas>
+    <div id="hud">
+      <div class="score">
+        <span id="clock" class="clock">00:00</span>
+        <span class="chip me"></span><span id="sc0" class="num">0</span>
+        <span class="sep"></span>
+        <span id="sc1" class="num">0</span><span class="chip op"></span>
+      </div>
+      <div id="tag" class="tag"><span id="tagname"></span><i></i></div>
+      <canvas id="mini" class="mini" width="330" height="214"></canvas>
+      <div id="banner" class="banner hidden"></div>
+      <div id="stickzone" class="stickzone"><div id="stick" class="stick"><div id="knob" class="knob"></div></div></div>
+      <div id="pad" class="pad">
+        <button id="bS" class="btn sprint"><span>달리기</span></button>
+        <button id="b1" class="btn b1"><span>패스</span></button>
+        <button id="b2" class="btn b2"><span>스루</span></button>
+        <button id="b3" class="btn b3"><span>슛</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 결과 -->
+  <section id="result" class="screen hidden">
+    <div class="rscore"><span class="chip me"></span><b id="r0">0</b><span class="sep"></span><b id="r1">0</b><span class="chip op"></span></div>
+    <div id="rtext" class="rtext"></div>
+    <button id="again" class="qm">다시</button>
+  </section>
+
+</div>
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>

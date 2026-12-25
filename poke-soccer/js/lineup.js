@@ -1,0 +1,103 @@
+// Team building: pick a formation, tap a slot, search a Pokémon, drop it in.
+import { DB, img, typeName, typeColor } from './data.js?v=1';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=1';
+
+const $ = (s) => document.querySelector(s);
+const KEY = 'pokesoccer.lineup.v1';
+let state = { f: '4-4-2', m: Array(11).fill(null) };
+let pickSlot = -1;
+let onStart = null;
+
+export const getLineup = () => ({ f: state.f, m: state.m.slice() });
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private mode */ } }
+
+function renderForms() {
+  const box = $('#forms');
+  box.innerHTML = '';
+  for (const name of FORMATION_NAMES) {
+    const b = document.createElement('button');
+    b.className = 'form' + (name === state.f ? ' on' : '');
+    b.textContent = name;
+    b.onclick = () => { state.f = name; save(); renderForms(); renderPitch(); };
+    box.appendChild(b);
+  }
+}
+
+function renderPitch() {
+  const port = innerHeight > innerWidth;
+  $('#lineup').classList.toggle('port', port);
+  const pitch = $('#lpitch');
+  pitch.innerHTML = '';
+  FORMATIONS[state.f].forEach((s, i) => {
+    const el = document.createElement('button');
+    const id = state.m[i];
+    el.className = 'slot' + (id ? ' full' : '');
+    const along = Math.min(1, s.u / 0.70);          // spread our half over the whole diagram
+    if (port) { el.style.left = (11 + s.v * 78) + '%'; el.style.top = (90 - along * 80) + '%'; }
+    else { el.style.left = (6 + along * 86) + '%'; el.style.top = (86 - s.v * 76) + '%'; }
+    const ring = document.createElement('div');
+    ring.className = 'ring';
+    const nm = document.createElement('div');
+    nm.className = 'nm';
+    if (id) {
+      const im = document.createElement('img');
+      im.src = img(id); im.alt = '';
+      ring.appendChild(im);
+      nm.textContent = DB.byId.get(id).n;
+    } else ring.textContent = '+';
+    el.append(ring, nm);
+    el.onclick = () => openPicker(i);
+    pitch.appendChild(el);
+  });
+  $('#qm').disabled = state.m.some((x) => !x);
+}
+
+function cell(m) {
+  const b = document.createElement('button');
+  b.className = 'cell';
+  const im = document.createElement('img');
+  im.loading = 'lazy'; im.src = img(m.id); im.alt = '';
+  const nm = document.createElement('b');
+  nm.textContent = m.n;
+  const ty = document.createElement('div');
+  ty.className = 'ty';
+  for (const t of m.t) { const i = document.createElement('i'); i.textContent = typeName(t); i.style.background = typeColor(t); ty.appendChild(i); }
+  b.append(im, nm, ty);
+  b.onclick = () => { state.m[pickSlot] = m.id; save(); closePicker(); renderPitch(); };
+  return b;
+}
+
+function renderList() {
+  const q = $('#q').value.trim().toLowerCase();
+  const list = $('#plist');
+  list.innerHTML = '';
+  const hits = q ? DB.mons.filter((m) => m.n.includes(q) || m.en.includes(q) || String(m.id) === q) : DB.mons;
+  const frag = document.createDocumentFragment();
+  for (const m of hits) frag.appendChild(cell(m));
+  list.appendChild(frag);
+  list.scrollTop = 0;
+}
+
+function openPicker(i) {
+  pickSlot = i;
+  $('#q').value = '';
+  $('#picker').classList.remove('hidden');
+  renderList();
+  if (matchMedia('(pointer: fine)').matches) $('#q').focus();
+}
+function closePicker() { $('#picker').classList.add('hidden'); $('#q').blur(); }
+
+export function initLineup(startCb) {
+  onStart = startCb;
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && FORMATIONS[s.f] && Array.isArray(s.m) && s.m.length === 11) state = { f: s.f, m: s.m.map((id) => (DB.byId.has(id) ? id : null)) };
+  } catch (e) { /* first visit */ }
+  renderForms();
+  renderPitch();
+  $('#q').addEventListener('input', renderList);
+  $('#pclose').onclick = closePicker;
+  $('#qm').onclick = () => { if (!state.m.some((x) => !x)) onStart(getLineup()); };
+  addEventListener('resize', renderPitch);
+}

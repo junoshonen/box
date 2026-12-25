@@ -98,5 +98,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .b1, .b2, .b3 { width: calc(var(--u) * 19); height: calc(var(--u) * 19); font-size: calc(var(--u) * 4.4); }
 .b1 { right: calc(var(--u) * 30); bottom: calc(var(--u) * 0.5); }
 .b2 { right: calc(var(--u) * 24.5); bottom: calc(var(--u) * 22.5); }
+.b3.small { font-size: calc(var(--u) * 3.3); }
 .b3 { right: calc(var(--u) * 2.5); bottom: calc(var(--u) * 31); background: radial-gradient(circle at 36% 30%, #ff6a45, #d81f1f); }
 

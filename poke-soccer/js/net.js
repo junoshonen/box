@@ -1,0 +1,78 @@
+// Quick match over WebRTC (PeerJS): the two devices talk directly, a public PeerJS server only introduces them.
+// Matching uses a few well-known ids as "rooms": whoever gets the id first waits there as host, the next one joins.
+/* global Peer */
+const PREFIX = 'junoshonen-pokesoccer-1-q';
+const SLOTS = 5;
+
+function peerOptions() {
+  const q = new URLSearchParams(location.search);
+  if (q.get('ph')) return { host: q.get('ph'), port: Number(q.get('pp') || 9000), path: q.get('ppath') || '/', secure: q.get('psec') === '1', debug: 0 };
+  return { debug: 0 };
+}
+
+export class Net {
+  // on: { matched(role), data(msg), closed() }
+  constructor(on) { this.on = on; this.peer = null; this.conn = null; this.role = null; this.dead = false; this.timer = 0; this.rtt = 0; }
+
+  quickMatch() { this.dead = false; this.host(0); }
+
+  host(i) {
+    if (this.dead) return;
+    const slot = i % SLOTS;
+    const peer = this.peer = new Peer(PREFIX + slot, peerOptions());
+    peer.on('open', () => {
+      peer.on('connection', (c) => {
+        if (this.conn) { c.on('open', () => { try { c.send('["busy"]'); } catch (e) { /* gone */ } setTimeout(() => c.close(), 300); }); return; }
+        this.attach(c, 'host');
+      });
+    });
+    peer.on('disconnected', () => { if (!this.dead && !peer.destroyed) { try { peer.reconnect(); } catch (e) { /* ignore */ } } });
+    peer.on('error', (e) => {
+      if (this.dead || this.peer !== peer) return;
+      if (e.type === 'unavailable-id') { peer.destroy(); this.join(slot); }
+      else if (!this.conn) { peer.destroy(); this.retry(() => this.host(slot), 1500); }
+    });
+  }
+
+  join(slot) {
+    if (this.dead) return;
+    const peer = this.peer = new Peer(undefined, peerOptions());
+    let done = false;
+    const next = () => { if (done || this.dead) return; done = true; clearTimeout(this.timer); try { peer.destroy(); } catch (e) { /* ignore */ } this.retry(() => this.host(slot + 1), slot + 1 >= SLOTS ? 1200 : 50); };
+    peer.on('open', () => {
+      const c = peer.connect(PREFIX + slot, { reliable: false, serialization: 'raw' });
+      this.timer = setTimeout(next, 7000);
+      c.on('open', () => { if (done) return; clearTimeout(this.timer); this.attach(c, 'guest', next); });
+      c.on('error', next);
+    });
+    peer.on('error', (e) => { if (this.peer === peer && !this.conn) next(); });
+  }
+
+  retry(fn, ms) { clearTimeout(this.timer); this.timer = setTimeout(fn, ms); }
+
+  attach(c, role, onBusy) {
+    this.conn = c; this.role = role;
+    let ready = c.open;
+    const go = () => { if (this.dead) return; this.on.matched(role); };
+    c.on('data', (d) => {
+      let m; try { m = typeof d === 'string' ? JSON.parse(d) : JSON.parse(new TextDecoder().decode(d)); } catch (e) { return; }
+      if (m[0] === 'busy') { this.conn = null; try { c.close(); } catch (e) { /* ignore */ } if (onBusy) onBusy(); return; }
+      if (m[0] === 'p') { this.send(['q', m[1]]); return; }
+      if (m[0] === 'q') { const r = performance.now() - m[1]; this.rtt = this.rtt ? this.rtt * 0.8 + r * 0.2 : r; return; }
+      this.on.data(m);
+    });
+    c.on('close', () => { if (this.conn === c) { this.conn = null; if (!this.dead) this.on.closed(); } });
+    c.on('error', () => { if (this.conn === c) { this.conn = null; if (!this.dead) this.on.closed(); } });
+    if (ready) go(); else c.on('open', go);
+    this.pinger = setInterval(() => this.send(['p', performance.now()]), 1000);
+  }
+
+  send(m) { const c = this.conn; if (c && c.open) { try { c.send(JSON.stringify(m)); } catch (e) { /* dropped */ } } }
+
+  close() {
+    this.dead = true; clearTimeout(this.timer); clearInterval(this.pinger);
+    try { if (this.conn) this.conn.close(); } catch (e) { /* ignore */ }
+    try { if (this.peer) this.peer.destroy(); } catch (e) { /* ignore */ }
+    this.conn = null; this.peer = null;
+  }
+}

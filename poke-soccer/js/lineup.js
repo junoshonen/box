@@ -1,6 +1,6 @@
 // Team building: pick a formation, tap a slot, search a Pokémon, drop it in.
-import { DB, img, typeName, typeColor } from './data.js?v=1';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=1';
+import { DB, img, typeName, typeColor } from './data.js?v=2';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'pokesoccer.lineup.v1';

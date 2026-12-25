@@ -10,6 +10,25 @@ function peerOptions() {
   return { debug: 0 };
 }
 
+// ?debug=1 shows what the connection is doing in a corner of the screen
+const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
+const T0 = performance.now();
+function log(...a) {
+  if (!DEBUG) return;
+  let el = document.querySelector('#dbg');
+  if (!el) { el = document.createElement('div'); el.id = 'dbg'; el.className = 'dbg'; document.body.appendChild(el); }
+  const lines = (el.textContent ? el.textContent.split('\n') : []).concat(((performance.now() - T0) / 1000).toFixed(1) + ' ' + a.join(' ')).slice(-14);
+  el.textContent = lines.join('\n');
+}
+function watch(c, tag) {
+  let n = 0;
+  const t = setInterval(() => {
+    const pc = c.peerConnection;
+    if (pc && !pc.__w) { pc.__w = 1; pc.addEventListener('iceconnectionstatechange', () => log(tag, 'ice', pc.iceConnectionState)); pc.addEventListener('icegatheringstatechange', () => log(tag, 'gather', pc.iceGatheringState)); log(tag, 'pc', pc.iceConnectionState); }
+    if (++n > 40 || (pc && pc.__w)) clearInterval(t);
+  }, 100);
+}
+
 export class Net {
   // on: { matched(role), data(msg), closed() }
   constructor(on) { this.on = on; this.peer = null; this.conn = null; this.role = null; this.dead = false; this.timer = 0; this.rtt = 0; }
@@ -19,15 +38,19 @@ export class Net {
   host(i) {
     if (this.dead) return;
     const slot = i % SLOTS;
+    log('host try', slot);
     const peer = this.peer = new Peer(PREFIX + slot, peerOptions());
     peer.on('open', () => {
+      log('host waiting in', slot);
       peer.on('connection', (c) => {
+        log('incoming', c.peer); if (DEBUG) watch(c, 'host');
         if (this.conn) { c.on('open', () => { try { c.send('["busy"]'); } catch (e) { /* gone */ } setTimeout(() => c.close(), 300); }); return; }
         this.attach(c, 'host');
       });
     });
     peer.on('disconnected', () => { if (!this.dead && !peer.destroyed) { try { peer.reconnect(); } catch (e) { /* ignore */ } } });
     peer.on('error', (e) => {
+      log('host err', e.type);
       if (this.dead || this.peer !== peer) return;
       if (e.type === 'unavailable-id') { peer.destroy(); this.join(slot); }
       else if (!this.conn) { peer.destroy(); this.retry(() => this.host(slot), 1500); }
@@ -39,13 +62,16 @@ export class Net {
     const peer = this.peer = new Peer(undefined, peerOptions());
     let done = false;
     const next = () => { if (done || this.dead) return; done = true; clearTimeout(this.timer); try { peer.destroy(); } catch (e) { /* ignore */ } this.retry(() => this.host(slot + 1), slot + 1 >= SLOTS ? 1200 : 50); };
-    peer.on('open', () => {
+    log('join', slot);
+    peer.on('open', (id) => {
+      log('my id', id, '-> connecting');
       const c = peer.connect(PREFIX + slot, { reliable: false, serialization: 'raw' });
-      this.timer = setTimeout(next, 7000);
-      c.on('open', () => { if (done) return; clearTimeout(this.timer); this.attach(c, 'guest', next); });
-      c.on('error', next);
+      if (DEBUG) watch(c, 'guest');
+      this.timer = setTimeout(() => { log('join timeout'); next(); }, 12000);
+      c.on('open', () => { log('channel open'); if (done) return; clearTimeout(this.timer); this.attach(c, 'guest', next); });
+      c.on('error', (e) => { log('conn err', e && e.type); next(); });
     });
-    peer.on('error', (e) => { if (this.peer === peer && !this.conn) next(); });
+    peer.on('error', (e) => { log('join err', e.type); if (this.peer === peer && !this.conn) next(); });
   }
 
   retry(fn, ms) { clearTimeout(this.timer); this.timer = setTimeout(fn, ms); }
@@ -53,7 +79,7 @@ export class Net {
   attach(c, role, onBusy) {
     this.conn = c; this.role = role;
     let ready = c.open;
-    const go = () => { if (this.dead) return; this.on.matched(role); };
+    const go = () => { log('matched as', role); if (this.dead) return; this.on.matched(role); };
     c.on('data', (d) => {
       let m; try { m = typeof d === 'string' ? JSON.parse(d) : JSON.parse(new TextDecoder().decode(d)); } catch (e) { return; }
       if (m[0] === 'busy') { this.conn = null; try { c.close(); } catch (e) { /* ignore */ } if (onBusy) onBusy(); return; }

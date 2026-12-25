@@ -1,10 +1,10 @@
 // Broadcast-style 3D pitch with upright 2D Pokémon (three.js).
 import * as THREE from '../vendor/three.module.min.js';
-import { img } from './data.js?v=3';
-import { L, Wd, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD } from './sim.js?v=3';
+import { img } from './data.js?v=4';
+import { L, Wd, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD } from './sim.js?v=4';
 
 const BLUE = 0x2a6cf0, RED = 0xe63a33, YEL = 0xffe640;
-const BALL_R = 0.24;
+const BALL_R = 0.34;   // drawn larger than a real ball so it reads on a phone
 
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function tex(c, repeat) {
@@ -110,9 +110,148 @@ function alphaBox(images) {
 }
 const loadImage = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('img ' + src)); im.src = src; });
 
+
+// ------------------------------------------------------------------ type-themed effects
+// All particles are one draw call. Colours are premultiplied so glowing (additive) and solid particles can mix.
+function fxAtlas() {
+  const S = 128, c = canvas(S * 4, S * 4), g = c.getContext('2d');
+  const cell = (i, fn) => { g.save(); g.translate((i % 4) * S + S / 2, Math.floor(i / 4) * S + S / 2); g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round'; fn(); g.restore(); };
+  const soft = (r0, a0 = 1, mid = 0.55) => { const r = g.createRadialGradient(0, 0, 0, 0, 0, r0); r.addColorStop(0, `rgba(255,255,255,${a0})`); r.addColorStop(0.35, `rgba(255,255,255,${a0 * mid})`); r.addColorStop(1, 'rgba(255,255,255,0)'); return r; };
+  cell(0, () => { g.fillStyle = soft(60); g.beginPath(); g.arc(0, 0, 60, 0, 7); g.fill(); });                                                 // glow
+  cell(1, () => { for (const a of [0, Math.PI / 2]) { g.save(); g.rotate(a); g.beginPath(); g.moveTo(-56, 0); g.quadraticCurveTo(0, -8, 56, 0); g.quadraticCurveTo(0, 8, -56, 0); g.fill(); g.restore(); } g.beginPath(); g.arc(0, 0, 9, 0, 7); g.fill(); });   // spark
+  cell(2, () => { g.shadowColor = '#fff'; g.shadowBlur = 10; g.lineWidth = 7; g.beginPath(); g.moveTo(-50, -40); g.lineTo(-18, -8); g.lineTo(-30, 6); g.lineTo(8, 10); g.lineTo(-6, 30); g.lineTo(50, 44); g.stroke(); g.lineWidth = 3.5; g.beginPath(); g.moveTo(-18, -8); g.lineTo(14, -34); g.moveTo(8, 10); g.lineTo(40, -6); g.stroke(); });   // bolt
+  cell(3, () => { g.fillStyle = soft(58, 1, 0.8); g.beginPath(); g.moveTo(0, -56); g.bezierCurveTo(30, -18, 40, 10, 26, 34); g.bezierCurveTo(14, 54, -14, 54, -26, 34); g.bezierCurveTo(-40, 10, -30, -18, 0, -56); g.fill(); });   // flame
+  cell(4, () => { g.beginPath(); g.moveTo(0, -50); g.bezierCurveTo(26, -10, 34, 10, 22, 30); g.bezierCurveTo(12, 46, -12, 46, -22, 30); g.bezierCurveTo(-34, 10, -26, -10, 0, -50); g.fill(); });   // drop
+  cell(5, () => { g.beginPath(); g.moveTo(-52, 0); g.quadraticCurveTo(0, -36, 52, 0); g.quadraticCurveTo(0, 36, -52, 0); g.fill(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 4; g.beginPath(); g.moveTo(-40, 0); g.lineTo(40, 0); g.stroke(); });   // leaf
+  cell(6, () => { g.lineWidth = 6; for (let k = 0; k < 3; k++) { g.save(); g.rotate(k * Math.PI / 3); g.beginPath(); g.moveTo(-50, 0); g.lineTo(50, 0); for (const q of [-1, 1]) { g.moveTo(q * 30, 0); g.lineTo(q * 42, -12); g.moveTo(q * 30, 0); g.lineTo(q * 42, 12); } g.stroke(); g.restore(); } });   // flake
+  cell(7, () => { g.beginPath(); g.moveTo(-40, -10); g.lineTo(-8, -46); g.lineTo(38, -22); g.lineTo(44, 18); g.lineTo(6, 46); g.lineTo(-36, 28); g.closePath(); g.fill(); });   // shard
+  cell(8, () => { g.lineWidth = 9; g.beginPath(); g.arc(0, 0, 48, 0, 7); g.stroke(); });                                                       // ring
+  cell(9, () => { for (const [x, y, r0] of [[-14, 6, 34], [16, -8, 30], [4, 16, 28], [-6, -16, 26]]) { g.save(); g.translate(x, y); g.fillStyle = soft(r0, 0.75, 0.7); g.beginPath(); g.arc(0, 0, r0, 0, 7); g.fill(); g.restore(); } });   // smoke
+  cell(10, () => { g.scale(1, 0.16); g.fillStyle = soft(60); g.beginPath(); g.arc(0, 0, 60, 0, 7); g.fill(); });                               // streak
+  cell(11, () => { g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 40, 0, 7); g.stroke(); g.globalAlpha = 0.3; g.beginPath(); g.arc(0, 0, 40, 0, 7); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(-14, -14, 8, 0, 7); g.fill(); });   // bubble
+  cell(12, () => { g.beginPath(); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, r0 = k % 2 ? 22 : 56; g.lineTo(Math.cos(a) * r0, Math.sin(a) * r0); } g.closePath(); g.fill(); });   // impact
+  cell(13, () => { g.beginPath(); g.moveTo(-54, 6); g.quadraticCurveTo(-10, -30, 54, -8); g.quadraticCurveTo(0, 14, -54, 6); g.fill(); });   // feather
+  cell(14, () => { g.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; g.lineTo(Math.cos(a) * 44, Math.sin(a) * 44); } g.closePath(); g.fill(); });   // hexagon
+  cell(15, () => { g.beginPath(); g.arc(0, 0, 30, 0, 7); g.fill(); });                                                                        // dot
+  return c;
+}
+
+// c colours · tex shapes · add 1 glowing..0 solid · g gravity · up rise · sp scatter · life s · size start→end (m) · spin · tip: drawn upright
+const FXT = {
+  normal:   { c: [0xfffbe8, 0xe9e2c4, 0xffffff], tex: [10, 0, 15], add: 1,    g: 0,   up: 0,   sp: 1.2, life: [0.22, 0.42], size: [0.75, 0.2], spin: 0 },
+  fighting: { c: [0xff8a3d, 0xe04a2b, 0xffd9a8], tex: [12, 1],     add: 1,    g: 0,   up: 0.5, sp: 2.4, life: [0.18, 0.36], size: [0.95, 0.3], spin: 4 },
+  flying:   { c: [0xdcecff, 0xffffff, 0xa9c8ff], tex: [13, 10],    add: 0.7,  g: -1,  up: 0.6, sp: 2.0, life: [0.35, 0.65], size: [0.85, 0.5], spin: 5 },
+  poison:   { c: [0xb45ad6, 0x8a2fb0, 0xe3a3ff], tex: [11, 9],     add: 0.5,  g: 0,   up: 1.4, sp: 1.0, life: [0.4, 0.8],   size: [0.5, 0.95], spin: 0 },
+  ground:   { c: [0xdcb46c, 0xb38c4c, 0x8c6c3c], tex: [9, 7, 15],  add: 0,    g: 7,   up: 2.0, sp: 2.6, life: [0.35, 0.7],  size: [0.6, 1.0], spin: 3 },
+  rock:     { c: [0xcbb86c, 0x92876a, 0x6d644f], tex: [7, 7, 15],  add: 0,    g: 12,  up: 2.6, sp: 2.4, life: [0.4, 0.7],   size: [0.6, 0.45], spin: 8 },
+  bug:      { c: [0xc2e03c, 0x94b824, 0xecfa98], tex: [1, 15, 5],  add: 0.8,  g: 0,   up: 0.3, sp: 3.2, life: [0.18, 0.4],  size: [0.55, 0.15], spin: 9 },
+  ghost:    { c: [0x8f70dc, 0x5b40a2, 0xcdb8ff], tex: [9, 0],      add: 0.8,  g: 0,   up: 0.9, sp: 0.9, life: [0.45, 0.9],  size: [0.7, 1.3], spin: 1 },
+  steel:    { c: [0xe6ecf5, 0xaeb8c8, 0xffffff], tex: [14, 1, 1],  add: 0.9,  g: 3,   up: 0.4, sp: 2.2, life: [0.2, 0.45],  size: [0.5, 0.2], spin: 6 },
+  fire:     { c: [0xffb43c, 0xff5a1e, 0xffe38c], tex: [3, 3, 0],   add: 1,    g: 0,   up: 3.4, sp: 1.3, life: [0.3, 0.6],   size: [1.05, 0.25], spin: 0, tip: 1 },
+  water:    { c: [0x4caaff, 0xa3d6ff, 0xffffff], tex: [4, 11, 15], add: 0.35, g: 9,   up: 2.2, sp: 2.4, life: [0.35, 0.65], size: [0.5, 0.3], spin: 0, tip: 1 },
+  grass:    { c: [0x72d250, 0xaaea6c, 0x3f9f3a], tex: [5, 5, 13],  add: 0,    g: 2.5, up: 1.0, sp: 2.2, life: [0.5, 0.9],   size: [0.7, 0.5], spin: 7 },
+  electric: { c: [0xfff36e, 0xffe420, 0xffffff], tex: [2, 2, 2, 1], add: 1,   g: 0,   up: 0,   sp: 2.6, life: [0.10, 0.26], size: [1.9, 1.3], spin: 0 },
+  psychic:  { c: [0xff70aa, 0xff9ec8, 0xc86cff], tex: [8, 0],      add: 1,    g: 0,   up: 0.2, sp: 0.6, life: [0.3, 0.55],  size: [0.4, 1.5], spin: 0 },
+  ice:      { c: [0xc2f4ff, 0xffffff, 0x90def2], tex: [6, 1, 0],   add: 0.9,  g: 1.5, up: 0.2, sp: 1.6, life: [0.4, 0.8],   size: [0.65, 0.3], spin: 3 },
+  dragon:   { c: [0x7c5eff, 0x4b30e2, 0xff7c5e], tex: [3, 0, 1],   add: 1,    g: 0,   up: 2.4, sp: 1.6, life: [0.3, 0.6],   size: [1.05, 0.3], spin: 0, tip: 1 },
+  dark:     { c: [0x3a2f47, 0x1c1722, 0x8f62b3], tex: [9, 9, 0],   add: 0.15, g: 0,   up: 0.6, sp: 1.1, life: [0.4, 0.8],   size: [0.7, 1.4], spin: 1 },
+  fairy:    { c: [0xffa6c9, 0xffd6ea, 0xffffff], tex: [1, 0],      add: 1,    g: 0,   up: 0.6, sp: 1.6, life: [0.3, 0.6],   size: [0.5, 0.2], spin: 5 },
+};
+const TRAIL_RATE = [0, 55, 65, 80, 120, 190, 130, 95];
+const GLOW = new Map();
+function FXT_GLOW(P) { if (!GLOW.has(P)) GLOW.set(P, { c: [P.c[0]], tex: [0], add: Math.max(0.6, P.add), g: 0, up: 0, sp: 0, life: [0.05, 0.09], size: [1.7, 1.4], spin: 0, tip: 1 }); return GLOW.get(P); }   // by kind: pass, through, cross, shot, power, finesse, chip
+
+class FX {
+  constructor(scene) {
+    const N = this.N = 1000;
+    this.n = 0; this.acc = 0;
+    this.pos = new Float32Array(N * 3); this.col = new Float32Array(N * 4); this.inf = new Float32Array(N * 3); this.rot = new Float32Array(N);
+    this.vel = new Float32Array(N * 3); this.life = new Float32Array(N); this.max = new Float32Array(N); this.grav = new Float32Array(N);
+    this.s0 = new Float32Array(N); this.s1 = new Float32Array(N); this.spin = new Float32Array(N); this.a0 = new Float32Array(N);
+    const geo = this.geo = new THREE.BufferGeometry();
+    const attr = (arr, n) => { const a = new THREE.BufferAttribute(arr, n); a.setUsage(THREE.DynamicDrawUsage); return a; };
+    geo.setAttribute('position', attr(this.pos, 3)); geo.setAttribute('aCol', attr(this.col, 4)); geo.setAttribute('aInfo', attr(this.inf, 3)); geo.setAttribute('aRot', attr(this.rot, 1));
+    const at = tex(fxAtlas()); at.minFilter = THREE.LinearFilter; at.generateMipmaps = false;
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { uTex: { value: at }, uScale: { value: 1000 } },
+      vertexShader: `attribute vec4 aCol; attribute vec3 aInfo; attribute float aRot; uniform float uScale; varying vec4 vCol; varying vec2 vCell; varying float vAdd; varying float vRot;
+        void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = aInfo.x * uScale / -mv.z; vCol = aCol; vAdd = aInfo.z; vRot = aRot; vCell = vec2(mod(aInfo.y, 4.0), floor(aInfo.y / 4.0)); }`,
+      fragmentShader: `uniform sampler2D uTex; varying vec4 vCol; varying vec2 vCell; varying float vAdd; varying float vRot;
+        void main(){ vec2 p = gl_PointCoord - 0.5; float c = cos(vRot), s = sin(vRot); p = vec2(c * p.x - s * p.y, s * p.x + c * p.y) * 1.25 + 0.5;
+          if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) discard;
+          vec2 uv = (vCell + p) / 4.0; float a = texture2D(uTex, vec2(uv.x, 1.0 - uv.y)).a * vCol.a;
+          gl_FragColor = vec4(vCol.rgb * a, a * (1.0 - vAdd)); }`,
+      transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    });
+    this.pts = new THREE.Points(geo, this.mat); this.pts.frustumCulled = false; this.pts.renderOrder = 10;
+    scene.add(this.pts);
+  }
+
+  spawn(P, x, y, z, vx, vy, vz, k = 1) {
+    if (this.n >= this.N) return;
+    const i = this.n++, R = Math.random, col = P.c[(R() * P.c.length) | 0], life = (P.life[0] + R() * (P.life[1] - P.life[0])) * 1.35;
+    this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
+    this.vel[i * 3] = vx; this.vel[i * 3 + 1] = vy; this.vel[i * 3 + 2] = vz;
+    this.col[i * 4] = (col >> 16 & 255) / 255; this.col[i * 4 + 1] = (col >> 8 & 255) / 255; this.col[i * 4 + 2] = (col & 255) / 255; this.col[i * 4 + 3] = 1;
+    this.inf[i * 3 + 1] = P.tex[(R() * P.tex.length) | 0]; this.inf[i * 3 + 2] = P.add;
+    this.life[i] = this.max[i] = life; this.grav[i] = P.g; this.a0[i] = 0.75 + R() * 0.25;
+    const sz = (0.75 + R() * 0.5) * k * 2.3; this.s0[i] = P.size[0] * sz; this.s1[i] = P.size[1] * sz;   // sized to be seen from the broadcast camera
+    this.rot[i] = P.tip ? (R() - 0.5) * 0.5 : R() * 6.283; this.spin[i] = P.spin * (R() - 0.5) * 2;
+  }
+
+  // particles shed along a moving point (the ball)
+  trail(P, x, y, z, vx, vy, vz, rate, dt) {
+    this.acc += rate * dt;
+    const R = Math.random;
+    while (this.acc >= 1) {
+      this.acc -= 1;
+      const t = R() * dt, ox = (R() - 0.5) * 0.5, oy = (R() - 0.5) * 0.4, oz = (R() - 0.5) * 0.5;
+      this.spawn(P, x - vx * t + ox, Math.max(0.1, y - vy * t + oy), z - vz * t + oz, vx * 0.06 + (R() - 0.5) * P.sp, P.up * (0.5 + R()) + (R() - 0.5) * P.sp * 0.6, vz * 0.06 + (R() - 0.5) * P.sp);
+    }
+  }
+
+  // a puff going outward from a spot
+  burst(P, x, y, z, n, pow = 1) {
+    const R = Math.random;
+    for (let j = 0; j < n; j++) {
+      const a = R() * 6.283, sp = (1.5 + R() * 3.5) * pow;
+      this.spawn(P, x + Math.cos(a) * 0.3, y + R() * 0.8, z + Math.sin(a) * 0.3, Math.cos(a) * sp, P.up * 0.6 + R() * 2.2 * pow + (P.g ? 2 : 0), Math.sin(a) * sp, 1.15);
+    }
+  }
+
+  update(dt) {
+    let n = this.n;
+    const { pos, vel, col, inf, rot, life, max, grav, s0, s1, spin, a0 } = this;
+    for (let i = 0; i < n; i++) {
+      life[i] -= dt;
+      if (life[i] <= 0) { // drop it: move the last one into its place
+        const l = --n;
+        if (i !== l) {
+          for (let k = 0; k < 3; k++) { pos[i * 3 + k] = pos[l * 3 + k]; vel[i * 3 + k] = vel[l * 3 + k]; inf[i * 3 + k] = inf[l * 3 + k]; }
+          for (let k = 0; k < 4; k++) col[i * 4 + k] = col[l * 4 + k];
+          rot[i] = rot[l]; life[i] = life[l]; max[i] = max[l]; grav[i] = grav[l]; s0[i] = s0[l]; s1[i] = s1[l]; spin[i] = spin[l]; a0[i] = a0[l];
+        }
+        i--; continue;
+      }
+      vel[i * 3 + 1] -= grav[i] * dt;
+      pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
+      if (pos[i * 3 + 1] < 0.05) { pos[i * 3 + 1] = 0.05; vel[i * 3 + 1] *= -0.3; }
+      const t = 1 - life[i] / max[i];
+      inf[i * 3] = s0[i] + (s1[i] - s0[i]) * t;
+      col[i * 4 + 3] = a0[i] * Math.min(1, (1 - t) * 2.2);
+      rot[i] += spin[i] * dt;
+    }
+    this.n = n;
+    const g = this.geo;
+    g.attributes.position.needsUpdate = g.attributes.aCol.needsUpdate = g.attributes.aInfo.needsUpdate = g.attributes.aRot.needsUpdate = true;
+    g.setDrawRange(0, n);
+  }
+}
+
 export class View {
-  constructor(cv) {
+  constructor(cv, types) {
     this.cv = cv;
+    this.tn = {}; for (const id in (types || {})) this.tn[id] = types[id].en;
     this.r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
     this.r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.scene = new THREE.Scene();
@@ -124,6 +263,17 @@ export class View {
     this.v3 = new THREE.Vector3();
     this.buildStadium();
     this.buildBall();
+    this.fx = new FX(this.scene);
+    this.pb = { x: 0, y: 0, z: 0 };
+  }
+
+  preset(type) { return FXT[this.tn[type]] || FXT.normal; }
+
+  // things that happened in the match: ['k', kind, type, player] kick · ['s', player, type] skill · ['t'|'b'|'v'|'i'|'a', player, type] duel won
+  event(e) {
+    const k = e[0];
+    if (k === 'k') { if (!e[2]) return; const p = this.players[e[3]]; if (!p) return; const shot = e[1] === 'shoot' || e[1] === 'power' || e[1] === 'finesse' || e[1] === 'chip'; this.fx.burst(this.preset(e[2]), p.g.position.x, 0.3, p.g.position.z, shot ? 26 : 11, shot ? 1.5 : 0.9); return; }
+    if (k === 's' || k === 't' || k === 'b' || k === 'v' || k === 'i' || k === 'a') { const p = this.players[e[1]]; if (!p || !e[2]) return; this.fx.burst(this.preset(e[2]), p.g.position.x, k === 'a' ? 1.6 : 0.5, p.g.position.z, k === 'v' ? 28 : k === 's' ? 22 : 16, k === 'v' ? 1.6 : 1.1); }
   }
 
   buildStadium() {
@@ -228,6 +378,7 @@ export class View {
     this.cam.aspect = aspect;
     this.cam.fov = Math.min(27, Math.max(13.5, 2 * Math.atan(Math.tan(15.5 * Math.PI / 180) / aspect) * 180 / Math.PI));
     this.cam.updateProjectionMatrix();
+    this.fx.mat.uniforms.uScale.value = this.r.getDrawingBufferSize(new THREE.Vector2()).y / (2 * Math.tan(this.cam.fov * Math.PI / 360));
   }
 
   vx(x) { return this.mirror ? L - x : x; }
@@ -253,6 +404,14 @@ export class View {
     const bx = this.vx(vs.bx), bz = this.vz(vs.bz);
     const dx = bx - this.ball.position.x, dz = -bz - this.ball.position.z;
     this.ball.position.set(bx, vs.by + BALL_R, -bz);
+    // the assigned type of the kick rides along with the ball
+    const by = vs.by + BALL_R, pb = this.pb;
+    if (vs.fx && dt > 0 && Math.abs(bx - pb.x) + Math.abs(bz - pb.z) < 4) {
+      const P = this.preset(vs.fx & 31), kind = vs.fx >> 5, ivx = (bx - pb.x) / dt, ivy = (by - pb.y) / dt, ivz = -(bz - pb.z) / dt;
+      this.fx.trail(P, bx, by, -bz, ivx, ivy, ivz, TRAIL_RATE[kind] || 50, dt);
+      this.fx.spawn(FXT_GLOW(P), bx, by, -bz, 0, 0, 0, kind >= 4 ? 1.5 : 1.0);
+    }
+    pb.x = bx; pb.y = by; pb.z = bz;
     if (Math.abs(dx) + Math.abs(dz) < 3) { this.ball.rotation.z -= dx / BALL_R; this.ball.rotation.x += dz / BALL_R; }
     this.ballSh.position.set(bx + vs.by * 0.25, 0.035, -bz); this.ballSh.scale.setScalar(Math.max(0.45, 1 - vs.by * 0.12));
     // marker under the player I control
@@ -260,11 +419,12 @@ export class View {
     if (me >= 0 && P[me]) { this.ring.visible = true; this.ring.position.set(P[me].g.position.x, 0.05, P[me].g.position.z); } else this.ring.visible = false;
 
     // camera: slides along the touchline with the ball, a touch behind it
-    const k = 1 - Math.exp(-dt * 3.2);
-    this.camX += (Math.min(L - 22, Math.max(22, bx)) - this.camX) * k;
+    const k = 1 - Math.exp(-dt * 4.6);
+    this.camX += (Math.min(L - 27, Math.max(27, bx)) - this.camX) * k;
     this.camZ += (bz - this.camZ) * k;
     this.cam.position.set(this.camX, 34, 72 - (this.camZ - Wd / 2) * 0.12);
-    this.cam.lookAt(this.camX + (bx - this.camX) * 0.35, 0, -(30 + (this.camZ - Wd / 2) * 0.28));
+    this.cam.lookAt(this.camX + (bx - this.camX) * 0.2, 0, -(30 + (this.camZ - Wd / 2) * 0.28));
+    this.fx.update(dt);
     this.r.render(this.scene, this.cam);
   }
 

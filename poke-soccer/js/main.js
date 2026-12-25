@@ -1,11 +1,11 @@
-import { loadData, DB, monLite } from './data.js?v=3';
-import { initLineup } from './lineup.js?v=3';
-import { FORMATION_NAMES } from './formations.js?v=3';
-import * as sim from './sim.js?v=3';
-import { makeBot, botInput } from './bot.js?v=3';
-import { View } from './render.js?v=3';
-import { Pad } from './input.js?v=3';
-import { Net } from './net.js?v=3';
+import { loadData, DB, monLite } from './data.js?v=4';
+import { initLineup } from './lineup.js?v=4';
+import { FORMATION_NAMES } from './formations.js?v=4';
+import * as sim from './sim.js?v=4';
+import { makeBot, botInput } from './bot.js?v=4';
+import { View } from './render.js?v=4';
+import { Pad } from './input.js?v=4';
+import { Net } from './net.js?v=4';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -37,8 +37,9 @@ function goLandscape() {
 const cleanLineup = (l) => ({
   f: FORMATION_NAMES.includes(l && l.f) ? l.f : '4-4-2',
   m: Array.from({ length: 11 }, (_, i) => (l && Array.isArray(l.m) && DB.byId.has(l.m[i]) ? l.m[i] : 1)),
+  a: Array.from({ length: 11 }, (_, i) => [0, 1, 2, 3].map((k) => (l && Array.isArray(l.a) && Array.isArray(l.a[i]) && l.a[i][k] === 1 ? 1 : 0))),
 });
-const randomLineup = () => ({ f: FORMATION_NAMES[(Math.random() * FORMATION_NAMES.length) | 0], m: Array.from({ length: 11 }, () => DB.mons[(Math.random() * DB.mons.length) | 0].id) });
+const randomLineup = () => ({ f: FORMATION_NAMES[(Math.random() * FORMATION_NAMES.length) | 0], m: Array.from({ length: 11 }, () => DB.mons[(Math.random() * DB.mons.length) | 0].id), a: Array.from({ length: 11 }, () => [0, 1, 2, 3].map(() => (Math.random() < 0.5 ? 0 : 1))) });
 
 // ------------------------------------------------------------------ matching
 function quickMatch(lineup) {
@@ -62,22 +63,27 @@ function onNet(m) {
   } else if (m[0] === 'start' && net.role === 'guest' && !G) startMatch('guest', [cleanLineup(m[2][0]), cleanLineup(m[2][1])], m[1]);
   else if (!G) return;
   else if (m[0] === 'i' && G.S) { const g = G.gin; g.mx = +m[1] || 0; g.mz = +m[2] || 0; g.spr = !!m[3]; if (Array.isArray(m[4])) for (const a of m[4]) if (typeof a === 'string' && G.S.inp[1].acts.length < 8) G.S.inp[1].acts.push(a); }
-  else if (m[0] === 's' && !G.S) { G.snaps.push({ tick: m[1][0], at: performance.now(), a: m[1] }); if (G.snaps.length > 60) G.snaps.shift(); if (m[2]) for (const e of m[2]) onEvent(e); }
+  else if (m[0] === 's' && !G.S) {
+    if (m[2]) for (const e of m[2]) onEvent(e);
+    const sn = G.snaps;                       // the channel is unordered: ignore states older than the newest one
+    if (sn.length && m[1][0] <= sn[sn.length - 1].tick) return;
+    sn.push({ tick: m[1][0], at: performance.now(), a: m[1] }); if (sn.length > 60) sn.shift();
+  }
 }
 
 // ------------------------------------------------------------------ match
 async function startMatch(role, teams, seed) {
-  const lite = teams.map((t) => ({ f: t.f, mons: t.m.map(monLite) }));
+  const lite = teams.map((t) => ({ f: t.f, mons: t.m.map((id, i) => ({ ...monLite(id), a: (t.a && t.a[i]) || [0, 0, 0, 0] })) }));
   const my = role === 'guest' ? 1 : 0;
   G = {
     role, my, S: role === 'guest' ? null : sim.createMatch(lite, seed), bot: role === 'solo' ? makeBot(seed) : null,
-    names: lite.map((t) => t.mons.map((m) => m.n)), speeds: lite.flatMap((t) => t.mons.map((m) => { const q = Math.min(1, Math.max(0, (m.s[5] - 20) / 110)); return [5.0 + 1.6 * q, 7.2 + 2.6 * q]; })),
+    names: lite.map((t) => t.mons.map((m) => m.n)), speeds: lite.flatMap((t) => t.mons.map((m) => sim.speedsOf(m.s))),
     acc: 0, last: performance.now(), snaps: [], offs: [], gin: { mx: 0, mz: 0, spr: false }, evq: [], sendAt: 0, lastIn: '',
     pred: { id: -1, x: 0, z: 0, vx: 0, vz: 0, fx: 1, fz: 0 },
-    vs: { bx: sim.L / 2, by: 0, bz: sim.Wd / 2, owner: -1, ctrl: -1, px: new Float32Array(22), pz: new Float32Array(22), pf: new Uint8Array(22) },
+    vs: { bx: sim.L / 2, by: 0, bz: sim.Wd / 2, owner: -1, ctrl: -1, fx: 0, px: new Float32Array(22), pz: new Float32Array(22), pf: new Uint8Array(22) },
     time: sim.MATCH_SECONDS, phase: 0, score: [0, 0], lastTeam: my, over: false, endAt: 0, bannerAt: 0, ready: false,
   };
-  if (!view) { view = new View($('#cv')); pad = new Pad(() => gameRot); addEventListener('resize', fitGame); }
+  if (!view) { view = new View($('#cv'), DB.types); pad = new Pad(() => gameRot); addEventListener('resize', fitGame); }
   show('game'); fitGame();
   $('#banner').classList.add('hidden');
   await view.setTeams(lite.map((t) => t.mons), my);
@@ -87,12 +93,13 @@ async function startMatch(role, teams, seed) {
 }
 
 function onEvent(e) {
+  if (view) view.event(e);
   if (e[0] === 'g') { const b = $('#banner'); b.textContent = 'GOAL'; b.classList.remove('hidden'); b.style.color = e[1] === G.my ? '#fff' : '#ff6a5e'; G.bannerAt = performance.now() + 1700; }
 }
 
 function fromSim() {
   const S = G.S, vs = G.vs, b = S.ball;
-  vs.bx = b.x; vs.by = b.y; vs.bz = b.z; vs.owner = b.owner; vs.ctrl = S.ctrl[G.my];
+  vs.bx = b.x; vs.by = b.y; vs.bz = b.z; vs.owner = b.owner; vs.ctrl = S.ctrl[G.my]; vs.fx = b.owner < 0 && b.fl ? b.fl.fx : 0;
   for (let i = 0; i < 22; i++) {
     const p = S.players[i], sp = Math.hypot(p.vx, p.vz);
     vs.px[i] = p.x; vs.pz[i] = p.z;
@@ -137,18 +144,20 @@ function guestFrame(now, dt, r) {
   const k = B === A ? 0 : Math.min(1, Math.max(0, (rt - A[0]) / (B[0] - A[0])));
   const lerp = (j) => (A[j] + (B[j] - A[j]) * k) / 100;
   const N = k > 0.5 ? B : A, La = last.a;
-  vs.bx = lerp(5); vs.by = lerp(6); vs.bz = lerp(7); vs.owner = N[8]; vs.ctrl = La[10];
-  for (let p = 0; p < 22; p++) { const j = 11 + p * 3; vs.px[p] = lerp(j); vs.pz[p] = lerp(j + 1); vs.pf[p] = N[j + 2]; }
+  vs.bx = lerp(5); vs.by = lerp(6); vs.bz = lerp(7); vs.owner = N[8]; vs.ctrl = La[10]; vs.fx = N[11];
+  for (let p = 0; p < 22; p++) { const j = sim.SNAP_P + p * 3; vs.px[p] = lerp(j); vs.pz[p] = lerp(j + 1); vs.pf[p] = N[j + 2]; }
   G.time = La[1] / 10; G.phase = La[2]; G.score[0] = La[3]; G.score[1] = La[4];
 
   // my own player answers the stick at once; the host's version pulls it back into line
-  const me = La[10], j = 11 + me * 3, ax = La[j] / 100, az = La[j + 1] / 100, st = La[j + 2] & 7, pr = G.pred;
+  const me = La[10], j = sim.SNAP_P + me * 3, ax = La[j] / 100, az = La[j + 1] / 100, st = La[j + 2] & 7, pr = G.pred;
   const m = Math.hypot(mx, mz);
-  if (pr.id !== me || st !== 0 || G.phase !== 1 || m < 0.15) { pr.id = me; pr.x = vs.px[me]; pr.z = vs.pz[me]; pr.vx = pr.vz = 0; pr.live = false; }
+  // (not while the host is moving him for me: meeting a pass, chasing with sprint held, going for a loose ball)
+  const ownerTeam = La[8] >= 0 ? ((La[8] / 11) | 0) : -1, auto = La[8] < 0 || (r.spr && ownerTeam !== G.my);
+  if (pr.id !== me || st !== 0 || G.phase !== 1 || m < 0.15 || auto) { pr.id = me; pr.x = vs.px[me]; pr.z = vs.pz[me]; pr.vx = pr.vz = 0; pr.live = false; }
   else {
     if (!pr.live) { pr.x = ax; pr.z = az; pr.live = true; }
-    const sp = G.speeds[me], top = (r.spr ? sp[1] : sp[0]) * (La[8] === me ? 0.94 : 1), n = Math.max(1, m);
-    let dvx = mx / n * top - pr.vx, dvz = mz / n * top - pr.vz; const a = Math.hypot(dvx, dvz), acc = 34 * dt;
+    const sp = G.speeds[me], has = La[8] === me, top = (r.spr ? sp[1] : sp[0]) * (has ? 0.95 : 1), n = Math.max(1, m);
+    let dvx = mx / n * top - pr.vx, dvz = mz / n * top - pr.vz; const a = Math.hypot(dvx, dvz), acc = (r.spr ? (has ? 26 : 32) : 50) * dt;
     if (a > acc) { dvx *= acc / a; dvz *= acc / a; }
     pr.vx += dvx; pr.vz += dvz; pr.x += pr.vx * dt; pr.z += pr.vz * dt;
     const ex = ax - pr.x, ez = az - pr.z, e = Math.hypot(ex, ez);

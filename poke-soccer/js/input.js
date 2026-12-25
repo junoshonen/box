@@ -1,14 +1,16 @@
 // Touch pad: floating stick on the left; sprint in the middle of the right pad with pass / through / shoot around it.
 // Sprint: tap = dribble skill (or tackle when defending), hold = sprint.
 // Pass: swipe up = cross.  Through: swipe up = lobbed through.  Shoot: up chip, right power, down finesse, left fake.
+// Pass / through / shoot charge a gauge while held; the kick goes on release with that strength ("B3:72" = shoot at 72%).
 const $ = (s) => document.querySelector(s);
-const TAP_MS = 200, HOLD_MS = 130;
+const TAP_MS = 200, HOLD_MS = 130, CHARGE_MS = 850, SWIPE_MIN = 0.3;   // a full gauge takes CHARGE_MS; a flicked variant is never weaker than SWIPE_MIN
 
 export class Pad {
   constructor(isRot) {
     this.isRot = isRot;               // () => true when the match screen is turned 90° by CSS
     this.mx = 0; this.mz = 0; this.spr = false; this.acts = [];
     this.keys = new Set(); this.kspr = 0;
+    this.ch = null; this.kch = null;  // { name, t0 } while a kick button (or key) is held
     this.stickId = null; this.sx = 0; this.sy = 0;
     this.zone = $('#stickzone'); this.stick = $('#stick'); this.knob = $('#knob');
     this.zone.addEventListener('pointerdown', (e) => this.stickDown(e));
@@ -67,22 +69,30 @@ export class Pad {
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, up);
   }
 
+  // how full the gauge is (0..1) while a kick button is held in attack, otherwise -1
+  gauge(now) { return this.ch && this.attack ? Math.min(1, (now - this.ch.t0) / CHARGE_MS) : -1; }
+  power(t0, variant) { const p = Math.min(1, (performance.now() - t0) / CHARGE_MS); return Math.round((variant ? Math.max(p, SWIPE_MIN) : p) * 100); }
+
   bindSwipe(el, name, dirs) {
-    let id = null, x0 = 0, y0 = 0;
+    let id = null, x0 = 0, y0 = 0, t0 = 0, fired = false;
     el.addEventListener('pointerdown', (e) => {
       if (id !== null || el.classList.contains('off')) return;
-      id = e.pointerId; el.setPointerCapture(id); x0 = e.clientX; y0 = e.clientY; el.classList.add('down');
+      id = e.pointerId; el.setPointerCapture(id); x0 = e.clientX; y0 = e.clientY; t0 = performance.now(); el.classList.add('down');
+      fired = !this.attack;                                   // defending: switch / slide at once, nothing to charge
+      if (fired) this.acts.push(name); else this.ch = { name, t0 };
       e.preventDefault();
     });
     const up = (e) => {
       if (e.pointerId !== id) return;
       id = null; el.classList.remove('down');
-      if (e.type !== 'pointerup') return;
+      if (this.ch && this.ch.name === name) this.ch = null;
+      if (e.type !== 'pointerup' || fired) return;
       const [dx, dy] = this.loc(e.clientX - x0, e.clientY - y0);
       const th = el.offsetWidth * 0.36;
       let v = '';
       if (Math.hypot(dx, dy) > th) v = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy < 0 ? 'u' : 'd');
-      this.acts.push(name + (dirs.includes(v) ? v : ''));
+      if (!dirs.includes(v)) v = '';
+      this.acts.push(name + v + ':' + this.power(t0, v !== ''));
     };
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, up);
   }
@@ -97,7 +107,12 @@ export class Pad {
       return;
     }
     const map = { KeyJ: 'B1', KeyU: 'B1u', KeyK: 'B2', KeyI: 'B2u', KeyL: 'B3', Space: 'B3', KeyO: 'B3u', KeyP: 'B3r', Semicolon: 'B3d', KeyM: 'B3l' };
-    if (map[c]) { if (down && !e.repeat) this.acts.push(map[c]); e.preventDefault(); return; }
+    if (map[c]) { // held like the buttons: the kick goes when the key comes up
+      const a = map[c], name = a.slice(0, 2);
+      if (down && !e.repeat) { if (!this.attack) { this.acts.push(a); this.kch = null; } else { this.kch = { c, t0: performance.now() }; this.ch = { name, t0: this.kch.t0 }; } }
+      else if (!down && this.kch && this.kch.c === c) { this.acts.push(a + ':' + this.power(this.kch.t0, a.length > 2)); this.kch = null; if (this.ch && this.ch.name === name) this.ch = null; }
+      e.preventDefault(); return;
+    }
     if (down) this.keys.add(c); else this.keys.delete(c);
     if (c.startsWith('Arrow')) e.preventDefault();
   }

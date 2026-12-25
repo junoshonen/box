@@ -1,11 +1,11 @@
-import { loadData, DB, monLite } from './data.js?v=6';
-import { initLineup } from './lineup.js?v=6';
-import { FORMATION_NAMES } from './formations.js?v=6';
-import * as sim from './sim.js?v=6';
-import { makeBot, botInput } from './bot.js?v=6';
-import { View } from './render.js?v=6';
-import { Pad } from './input.js?v=6';
-import { Net } from './net.js?v=6';
+import { loadData, DB, monLite } from './data.js?v=7';
+import { initLineup } from './lineup.js?v=7';
+import { FORMATION_NAMES } from './formations.js?v=7';
+import * as sim from './sim.js?v=7';
+import { makeBot, botInput } from './bot.js?v=7';
+import { View } from './render.js?v=7';
+import { Pad } from './input.js?v=7';
+import { Net } from './net.js?v=7';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -191,7 +191,7 @@ function drawMini() {
   g.beginPath(); g.arc(X(vs.bx), Y(vs.bz), 4.2, 0, 7); g.fillStyle = '#fff'; g.fill();
 }
 
-let hudClock = '', hudS0 = -1, hudS1 = -1, hudName = '';
+let hudClock = '', hudS0 = -1, hudS1 = -1, hudName = '', hudGauge = '';
 function hud(now) {
   const vs = G.vs, el = Math.max(0, sim.MATCH_SECONDS - G.time), gs = Math.floor(el * (5400 / sim.MATCH_SECONDS));
   const clock = String(Math.floor(gs / 60)).padStart(2, '0') + ':' + String(gs % 60).padStart(2, '0');
@@ -206,6 +206,10 @@ function hud(now) {
     tag.style.transform = `translate(${h.x}px,${h.y}px) translate(-50%,-100%)`;
     tag.style.visibility = 'visible';
   } else tag.style.visibility = 'hidden';
+  // the gauge fills over the player's head while a kick button is held
+  const gp = pad.gauge(now), ge = $('#gauge'), cls = gp < 0 ? 'gauge' : pad.ch.name === 'B3' ? 'gauge on shot' : 'gauge on';
+  if (cls !== hudGauge) { hudGauge = cls; ge.className = cls; }
+  if (gp >= 0) ge.firstChild.style.clipPath = `inset(0 ${(100 - gp * 100).toFixed(1)}% 0 0)`;
   if (vs.owner >= 0) G.lastTeam = (vs.owner / 11) | 0;
   pad.setMode(G.lastTeam === G.my);
   if (G.bannerAt && now > G.bannerAt) { G.bannerAt = 0; $('#banner').classList.add('hidden'); }
@@ -237,7 +241,7 @@ function leave() {
   cancelAnimationFrame(raf);
   if (net) { net.close(); net = null; }
   if (wake) { try { wake.release(); } catch (e) { /* ignore */ } wake = null; }
-  G = null; hudClock = ''; hudS0 = hudS1 = -1; hudName = '';
+  G = null; hudClock = ''; hudS0 = hudS1 = -1; hudName = ''; hudGauge = '';
   show('lineup');
 }
 

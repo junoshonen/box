@@ -100,6 +100,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .tag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: none; will-change: transform; }
 .tag span { padding: calc(var(--u) * .5) calc(var(--u) * 2); border-radius: 99px; background: rgba(8, 12, 24, .8); font-size: calc(var(--u) * 3.1); font-weight: 700; white-space: nowrap; }
 .tag i { width: 0; height: 0; margin-top: calc(var(--u) * .7); border-left: calc(var(--u) * 1.3) solid transparent; border-right: calc(var(--u) * 1.3) solid transparent; border-top: calc(var(--u) * 1.9) solid var(--yel); }
+.gauge { display: none; position: relative; width: calc(var(--u) * 17); height: calc(var(--u) * 2.3); margin-top: calc(var(--u) * .7); border-radius: 99px; background: rgba(8, 12, 24, .85); border: calc(var(--u) * .3) solid #fff; overflow: hidden; box-sizing: content-box; }
+.gauge.on { display: block; }
+.gauge b { display: block; width: 100%; height: 100%; background: linear-gradient(90deg, #dff6ff, #6fd0ff); clip-path: inset(0 100% 0 0); }
+.gauge.shot b { background: linear-gradient(90deg, #8dff6a 0%, #ffe640 55%, #ffb01f 84.9%, #ff3327 85%, #ff3327 100%); }
+.gauge.shot::after { content: ''; position: absolute; left: 85%; top: 0; bottom: 0; width: calc(var(--u) * .3); background: rgba(255, 255, 255, .85); }
 .mini { position: absolute; left: 50%; bottom: calc(var(--u) * 2.6); width: calc(var(--u) * 31); height: auto; transform: translateX(-50%); border-radius: calc(var(--u) * 1.6); background: rgba(6, 10, 18, .5); pointer-events: none; }
 .banner { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); font-family: Anton, Impact, "Arial Narrow", sans-serif; font-size: calc(var(--u) * 26); letter-spacing: .04em; text-shadow: 0 calc(var(--u) * 1) calc(var(--u) * 4) rgba(0, 0, 0, .6); pointer-events: none; animation: pop .35s cubic-bezier(.2, 1.4, .4, 1); }
 @keyframes pop { from { transform: translate(-50%, -50%) scale(.5); opacity: 0; } }

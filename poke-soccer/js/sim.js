@@ -1,6 +1,6 @@
 // Match simulation. Pure logic (no DOM): the host runs it, and tests run it headless.
 // Team 0 attacks toward +x (its goal is at x=0), team 1 attacks toward -x.
-import { FORMATIONS } from './formations.js?v=29';
+import { FORMATIONS } from './formations.js?v=30';
 
 // The pitch is K times a real one in every direction (goals and boxes too). Players, their speed and their reach are not scaled,
 // so K is how much room there is around each player.
@@ -1482,6 +1482,7 @@ function stepSet(S, dt) {
   }
   if (s.ready) for (const p of P) {
     if (p.st === OUT || (live && p.id === s.taker && s.run >= 0)) continue;
+    if (p.st === DIVE) { p.z += p.vz * dt; p.vz *= 0.82; continue; }        // the keeper has gone early
     const dx = p.tx - p.x, dz = p.tz - p.z, d = hyp(dx, dz), v = Math.min(live ? 9 : 34, d * 7);
     p.vx = d > 0.05 ? dx / d * v : 0; p.vz = d > 0.05 ? dz / d * v : 0; p.x += p.vx * dt; p.z += p.vz * dt; p.sprint = false;
     const fx = d > 1 ? dx / d : s.x - p.x, fz = d > 1 ? dz / d : s.z - p.z, n = hyp(fx, fz) || 1; p.fx = fx / n; p.fz = fz / n;

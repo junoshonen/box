@@ -1,8 +1,8 @@
 // Broadcast-style 3D pitch with upright 2D Pokémon (three.js).
 import * as THREE from '../vendor/three.module.min.js';
-import { styleOf } from './movefx.js?v=29';
-import { img } from './data.js?v=29';
-import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=29';
+import { styleOf } from './movefx.js?v=30';
+import { img } from './data.js?v=30';
+import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=30';
 
 const BLUE = 0x2a6cf0, RED = 0xe63a33, YEL = 0xffe640;
 const BALL_R = 0.36;   // drawn larger than a real ball so it reads on a phone
@@ -591,6 +591,7 @@ export class View {
   // Free kicks and penalties: from behind the kicker, straight at the goal. vs.behind: { x, z } where the ball was put down, { gx } the goal it is aimed at
   behindCam(vs, bx, bz, dt) {
     const q = vs.behind, X = this.vx(q.x), Z = -this.vz(q.z), GX = this.vx(q.gx), GZ = -Wd / 2, c = this.cam, dx = GX - X, dz = GZ - Z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+    for (const p of this.players) { const a = (p.g.position.x - X) * ux + (p.g.position.z - Z) * uz; if (a < -4.4) p.g.visible = false; }      // whoever waits behind the kicker would only be in the way
     this.inBehind = true; this.near.visible = true;
     const back = 20, up = 8.5, right = 3.2, fov = c.fov, far = d + back, deg = 180 / Math.PI;
     // from the kicker's feet at the bottom to a little above the crossbar; he stands left of the middle, so the goal stays free

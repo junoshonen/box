@@ -1,6 +1,6 @@
 // Match simulation. Pure logic (no DOM): the host runs it, and tests run it headless.
 // Team 0 attacks toward +x (its goal is at x=0), team 1 attacks toward -x.
-import { FORMATIONS } from './formations.js?v=22';
+import { FORMATIONS } from './formations.js?v=23';
 
 // The pitch is K times a real one in every direction (goals and boxes too). Players, their speed and their reach are not scaled,
 // so K is how much room there is around each player.
@@ -78,7 +78,7 @@ function mkPlayer(id, team, i, slot, mon) {
     mid: mon.id, types: mon.t, sk: mon.sk || null, skE: -999, qsT: 0, qsC: 0, teC: 0, raF: false,
     jog: sp[0], spr: sp[1],
     sho: s[1], pas: s[3], dri: (s[5] + s[0]) / 2, tac: s[2], blk: s[4],
-    st: OK, stT: 0, cdT: 0, cdS: 0, skT: 0, fkT: 0, imT: 0, kT: 0, tkQ: 0, goT: 0, ovT: 0, dkT: 0, rz: null, ht: clamp(mon.ht || 1, 0.2, 4), bigT: 0, ctT: 0, wk: null, slHit: false, bhx: dir(team), bhz: 0, yc: 0, red: false,
+    st: OK, stT: 0, cdT: 0, cdS: 0, skT: 0, fkT: 0, imT: 0, kT: 0, tkQ: 0, goT: 0, ovT: 0, dkT: 0, rz: null, sv: null, ht: clamp(mon.ht || 1, 0.2, 4), bigT: 0, ctT: 0, wk: null, slHit: false, bhx: dir(team), bhz: 0, yc: 0, red: false,
     tx: 0, tz: 0, run: false, sprint: false, ph: id * 1.7, dph: 0,
   };
 }
@@ -357,6 +357,7 @@ function nearestOpp(S, p) {
 
 const OVER = 0.85;
 // chance to score with the keeper to beat, same types and stats (1x)
+const FAR0 = 0.18, FAR1 = 0.75;
 function goalBase(dist) {
   const d = dist / K, T = [[5, 0.68], [9, 0.58], [12, 0.47], [16.5, 0.36], [22, 0.20], [30, 0.10], [40, 0.04]];   // distances as on a real pitch
   if (d <= T[0][0]) return T[0][1];
@@ -365,6 +366,43 @@ function goalBase(dist) {
 }
 
 // sp: a shot from a set piece, { k: 'fk' | 'pk', side }
+// Where the shot will be when it gets to the keeper, and when it gets to the line (the same steps as stepBall)
+function shotPath(S, gk) {
+  const b = S.ball, fl = b.fl, d0 = dir(fl.team), gx = oppGoalX(fl.team); let { x, y, z, vx, vy, vz } = b, at = null;
+  for (let i = 1; i < 240; i++) {
+    vy -= G * DT; x += vx * DT; y += vy * DT; z += vz * DT; if (y <= 0) { y = 0; if (vy < -1.6) { vy = -vy * 0.5; vx *= 0.8; vz *= 0.8; } else vy = 0; }
+    if (fl.curve && y > 0) { vx += fl.curve.x * DT; vz += fl.curve.z * DT; }
+    if (!at && (x - gk.x) * d0 >= -0.7) at = { T: i * DT, x: gk.x, y, z };
+    if ((gx - x) * d0 <= 1.0) return { at: at || { T: i * DT, x: gk.x, y, z }, line: { T: i * DT, x: gx - d0 * 1.0, y, z } };
+  }
+  return null;
+}
+// How much of what the keeper can manage this shot asks of him (over 1: he cannot get there) and where he has to go for it.
+const REACT = 0.11;
+function saveNeed(S, gk) {
+  const w = shotPath(S, gk); if (!w) return { m: 9, q: { T: 0.5, x: gk.x, z: gk.z } };
+  const a = w.at, l = w.line, slow = gk.st === DOWN ? 0.3 : 1;
+  let m = a.y > 3.7 ? 9 : Math.abs(a.z - gk.z) / (1.9 + slow * Math.min(5.0, 17 * Math.max(0, a.T - REACT))), q = a;
+  const m2 = hyp(l.x - gk.x, l.z - gk.z) / (1.5 + slow * 8.5 * Math.max(0, l.T - 0.25)); if (m2 < m) { m = m2; q = l; }        // off his line: he may still get back
+  return { m, q };
+}
+// He sets off for it: all the way when he saves it, and visibly short of it when he does not.
+function goSave(gk, q, saved, m) {
+  let x1 = q.x, z1 = q.z; const dz = q.z - gk.z, far = Math.abs(dz);
+  if (saved) z1 -= Math.sign(dz) * Math.min(1.1, far);                 // the hands do the last bit
+  if (!saved) { x1 = gk.x + (q.x - gk.x) * 0.6; z1 = gk.z + Math.sign(dz) * Math.max(0, Math.min(far - 1.5, m > 1 ? (far / m) - 1.1 : far)); }
+  gk.sv = { x0: gk.x, z0: gk.z, x1, z1, t: 0, T: Math.max(q.T, REACT + 0.05) }; gk.vx = gk.vz = 0;
+}
+function keepers(S, dt) {
+  const fl = S.ball.fl;
+  for (const gk of [S.players[0], S.players[11]]) {
+    const s = gk.sv; if (!s) continue;
+    if (!fl || fl.k !== 'shot' || fl.done || gk.st === DOWN) { gk.sv = null; continue; }
+    s.t += dt; const k = clamp((s.t - REACT) / (s.T - REACT), 0, 1); gk.x = s.x0 + (s.x1 - s.x0) * k; gk.z = s.z0 + (s.z1 - s.z0) * k; gk.vx = gk.vz = 0;
+    if (k > 0 && Math.abs(s.z1 - s.z0) > 0.9) { gk.st = DIVE; gk.stT = Math.max(gk.stT, 0.35); }
+  }
+}
+
 function doShot(S, p, sub, inp, pw = 0, sp = null) {
   const air = sp && sp.y ? sp : null; if (air) sp = null;             // met in the air: { k: 'head' | 'volley', y }
   S.ball.off = offsideNow(S, p); S.ball.free = 0;
@@ -437,9 +475,9 @@ function doShot(S, p, sub, inp, pw = 0, sp = null) {
   }
   if (!onTarget) return;
   S.stats.onT[t]++;
-  if (sp && sp.k === 'pk') { b.fl.out = pkGoal(S, p, gk, sub, side, sp.dive, tk, pw) ? 'goal' : 'save'; return; }
+  if (sp && sp.k === 'pk') { b.fl.out = pkGoal(S, p, gk, sub, side, sp.dive, tk, pw) ? 'goal' : 'save'; if (b.fl.out === 'save') goSave(gk, shotPath(S, gk).at, true, 0); return; }
   // the keeper
-  let base = goalBase(d) * (sp ? 0.85 : 1);
+  let base = goalBase(d) * (sp ? 1.5 : 1);
   const ang = Math.atan2(Math.abs(Wd / 2 - p.z), Math.max(dxg, 0.5));
   base *= Math.max(0.35, Math.pow(Math.cos(ang), 1.2));
   let odds = base / (1 - base);
@@ -451,9 +489,10 @@ function doShot(S, p, sub, inp, pw = 0, sp = null) {
   if (press && !air) odds *= 0.8;
   if (air) odds *= air.k === 'head' ? 0.7 : 0.75;           // harder to place than a ball on the ground
   if (gk.st === DOWN) odds *= 12;
+  const nd = saveNeed(S, gk); odds *= FAR0 + FAR1 * Math.pow(Math.min(1, nd.m), 1.5);        // straight at him is easy, at full stretch is not
   base = clamp(odds / (1 + odds), 0.02, 0.97);
-  b.fl.out = rnd(S) < duelP(base, skMul(p, tk, gk) / (skMul(gk, d < 11 * K ? 'cd' : 'fr', p) * skMul(gk, 'de', p)), p.sho, gk.blk) ? 'goal' : 'save';
-  b.fl.gs = d < 11 * K ? 'cd' : 'fr';
+  b.fl.out = nd.m > 1 || rnd(S) < duelP(base, skMul(p, tk, gk) / (skMul(gk, d < 11 * K ? 'cd' : 'fr', p) * skMul(gk, 'de', p)), p.sho, gk.blk) ? 'goal' : 'save';
+  b.fl.gs = d < 11 * K ? 'cd' : 'fr'; goSave(gk, nd.q, b.fl.out === 'save', nd.m);
 }
 
 // ------------------------------------------------------------------ duels on the ball carrier
@@ -1069,17 +1108,17 @@ function shotFlight(S) {
   const b = S.ball, fl = b.fl, atk = fl.team, d0 = dir(atk), gx = oppGoalX(atk), gk = S.players[(1 - atk) * 11];
   if (!fl.done && ((b.x - gk.x) * d0 >= -0.7 || (gx - b.x) * d0 <= 1.0)) {
     fl.done = true;
-    if (fl.out === 'save' && gk.st !== DOWN) {
+    if (fl.out === 'save' && gk.st !== DOWN && Math.abs(b.z - gk.z) < 2) { // never from further than an arm's length
       S.stats.saves[gk.team]++;
       S.ev.push(['v', gk.id, 0]); if (fl.gs) fire(S, gk, fl.gs); const df = fire(S, gk, 'de');
-      gk.z = b.z; gk.vx = gk.vz = 0;
+      gk.z += clamp(b.z - gk.z, -0.4, 0.4); gk.vx = gk.vz = 0;
       const sp = hyp(b.vx, b.vz);
       if (fl.sub === 'chip' || sp < 36 || rnd(S) < 0.4) { gk.st = OK; control(S, gk); }
       else { // parried away
         gk.st = DIVE; gk.stT = 0.45;
         const off = b.z - Wd / 2;
-        if (!df && Math.abs(off) > 1.9 * K && rnd(S) < 0.6) { // tipped round the post
-          b.z = Wd / 2 + Math.sign(off) * (3.66 * K + 0.7); b.vx = d0 * 9; b.vz = Math.sign(off) * 5; b.vy = 1; setLoose(S, gk.team, gk.id); return;
+        if (!df && Math.abs(off) > 1.9 * K && rnd(S) < 0.6) { // tipped over the bar
+          b.vx = d0 * Math.max(0.2, (gx - b.x) * d0) / 0.42; b.vz = Math.sign(off) * 2; b.vy = 14; setLoose(S, gk.team, gk.id); return;
         }
         b.vx = -d0 * (5 + rnd(S) * 5); b.vz = (rnd(S) < 0.5 ? -1 : 1) * (8 + rnd(S) * 6); b.vy = 3 + rnd(S) * 3;
         setLoose(S, gk.team, gk.id);
@@ -1090,7 +1129,7 @@ function shotFlight(S) {
       }
       return;
     }
-    if (gk.st === OK) { gk.st = DIVE; gk.stT = 0.5; gk.z += clamp((b.z - gk.z) * 0.45, -1.3, 1.3); }
+    if (gk.st === OK && Math.abs(b.z - gk.z) < 3) { gk.st = DIVE; gk.stT = 0.5; }
   }
   if (hyp(b.vx, b.vz) < 2 && b.y === 0) b.fl = null;
 }
@@ -1439,6 +1478,7 @@ function diveNow(gk, side) { if (!side) return; gk.st = DIVE; gk.stT = 0.95; gk.
 
 // A penalty: where it goes against where the keeper goes.
 function pkGoal(S, p, gk, sub, side, dive, ty, pw) {
+  if (side !== dive) return true;                                     // he went the other way
   let base = side === dive ? ({ shoot: 0.42, power: 0.56, finesse: 0.48, chip: 0.2 })[sub] : ({ shoot: 0.95, power: 0.97, finesse: 0.93, chip: 0.95 })[sub];
   if (side === dive && side === 0) base *= 0.5;
   base = clamp(base + 0.1 * Math.min(1, pw / OVER), 0.03, 0.97);
@@ -1463,6 +1503,7 @@ export function step(S) {
       return;
     }
     if (S.phase === 'foul' || S.phase === 'fk' || S.phase === 'pk') { stepSet(S, dt); return; }
+    if (S.phase === 'half') { for (const t of [0, 1]) if (S.inp[t].acts.includes('K')) S.skip[t] = true; if (S.skip[0] && S.skip[1]) S.phaseT = 0; }
     if (S.phase === 'goal') { // the replay can be left early when both want to
       for (const t of [0, 1]) if (S.inp[t].acts.includes('K')) S.skip[t] = true;
       if (S.skip[0] && S.skip[1] && S.phaseT <= REPLAY) S.phaseT = 0;
@@ -1503,6 +1544,7 @@ export function step(S) {
   for (const t of [0, 1]) { const acts = S.inp[t].acts; while (acts.length) { const a = acts.shift(); if (S.phase === 'play') handleAct(S, t, a); } }
   for (const t of [0, 1]) if (S.eat[t] > 0 && !S.inp[t].sh) S.eat[t] = Math.max(0, S.eat[t] - dt);
   movePlayers(S, dt);
+  keepers(S, dt);
   stepBall(S, dt);
   for (const t of [0, 1]) { // first-time pass or shot that was asked for while the ball was arriving
     const q = S.buf[t];
@@ -1518,7 +1560,7 @@ export function step(S) {
   if (S.phase === 'play' || S.phase === 'dead') {
     S.time -= dt;
     const shotOn = b.fl && b.fl.k === 'shot' && !b.fl.done;            // the whistle waits for a shot that is on its way
-    if (S.half === 1 && S.time <= MATCH_SECONDS / 2) { if (shotOn) S.time = MATCH_SECONDS / 2; else { S.half = 2; S.time = MATCH_SECONDS / 2; S.phase = 'half'; S.phaseT = 3.5; S.restart = null; S.ev.push(['h']); } }
+    if (S.half === 1 && S.time <= MATCH_SECONDS / 2) { if (shotOn) S.time = MATCH_SECONDS / 2; else { S.half = 2; S.time = MATCH_SECONDS / 2; S.phase = 'half'; S.phaseT = 3.5; S.skip[0] = S.skip[1] = false; S.restart = null; S.ev.push(['h']); } }
     if (S.time <= 0) {
       S.time = 0;
       if (!shotOn && S.ko && S.score[0] === S.score[1]) { // a cup match needs a winner: another minute, the next goal decides

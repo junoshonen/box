@@ -81,6 +81,7 @@ export function crowdTick(near, playing) {
     nextClap = T + (++clapN % 3 ? 3.2 : 16 + R() * 14);
   }
 }
+export function crowdHush() { if (crowd) crowd.g.gain.setTargetAtTime(0, ac.currentTime, 0.05); }      // the match is paused
 export function swell(v, hold = 0.5) { if (!live() || !crowd) return; lift = Math.max(lift, v); liftT = ac.currentTime + hold; }
 function voices(n, f0, f1, d, v) { for (let i = 0; i < n; i++) { const f = f0 * (0.8 + R() * 0.55), t = R() * 0.25, T = ac.currentTime + t, q = ac.createOscillator(), b = ac.createBiquadFilter(); q.type = 'sawtooth'; q.frequency.setValueAtTime(f, T); q.frequency.linearRampToValueAtTime(f * f1, T + d * 0.35); q.frequency.linearRampToValueAtTime(f * f1 * 0.86, T + d); b.type = 'bandpass'; b.frequency.value = 650 + R() * 500; b.Q.value = 2.2; q.connect(b); b.connect(amp(v, t, 0.12, d, R() * 1.6 - 0.8)); q.start(T); q.stop(T + d + 0.05); } }
 export function roar() { if (!live()) return; swell(1.0, 3.2); voices(12, 210, 1.35, 2.8, 0.085); hiss('bandpass', 700, 1100, 0.4, 3, { a: 0.15, q: 0.5 }); }

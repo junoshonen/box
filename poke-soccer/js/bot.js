@@ -1,6 +1,6 @@
 // The computer opponent of the practice match. It plays with the same buttons as a person; the levels differ in how it thinks.
 //  0 easy: slow to react, stands off, hardly tackles, shoots plainly · 1 normal · 2 hard: looks for the best pass, dribbles round people, times tackles
-import { L, Wd, K } from './sim.js?v=22';
+import { L, Wd, K } from './sim.js?v=23';
 
 const hyp = Math.hypot;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -14,7 +14,7 @@ export function botInput(S, t, m) {
   const own = b.owner >= 0 ? P[b.owner] : null;
   let mx = 0, mz = 0, spr = false, prs = false, act = null;
   if (S.phase === 'kickoff') { if (S.kick === t && S.phaseT < -0.5) inp.acts.push('B1'); return; }
-  if (S.phase === 'goal') { inp.acts.push('K'); return; }               // no need to watch it again
+  if (S.phase === 'goal' || S.phase === 'half') { inp.acts.push('K'); return; }               // no need to watch it again
   if (S.phase === 'foul') { m.dv = (rand(m) * 3 | 0) - 1; m.wait = (S.set && S.set.type === 'ti' ? 15 : 50) + rand(m) * 70; return; }
   if (S.phase === 'fk' || S.phase === 'pk') {
     const s = S.set; inp.mx = 0; inp.mz = m.dv || 0; inp.spr = inp.prs = false;

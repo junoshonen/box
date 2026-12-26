@@ -1,6 +1,6 @@
 // The computer opponent of the practice match. It plays with the same buttons as a person; the levels differ in how it thinks.
 //  0 easy: slow to react, stands off, hardly tackles, shoots plainly · 1 normal · 2 hard: looks for the best pass, dribbles round people, times tackles
-import { L, Wd, K } from './sim.js?v=34';
+import { L, Wd, K } from './sim.js?v=35';
 
 const hyp = Math.hypot;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

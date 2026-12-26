@@ -1,6 +1,6 @@
 // Match simulation. Pure logic (no DOM): the host runs it, and tests run it headless.
 // Team 0 attacks toward +x (its goal is at x=0), team 1 attacks toward -x.
-import { FORMATIONS } from './formations.js?v=34';
+import { FORMATIONS } from './formations.js?v=35';
 
 // The pitch is K times a real one in every direction (goals and boxes too). Players, their speed and their reach are not scaled,
 // so K is how much room there is around each player.
@@ -325,7 +325,8 @@ function intoSpace(S, p, r, x, z, kind, code, vm) {
 const wide = (p) => Math.abs(oppGoalX(p.team) - p.x) < 34 * K && Math.abs(p.z - Wd / 2) > 13 * K;
 function crossTarget(S, p, inp) {
   const gx = oppGoalX(p.team), d0 = dir(p.team), side = Math.sign(p.z - Wd / 2) || 1;
-  const sm = hyp(inp.mx, inp.mz), aim = sm > 0.25;                       // a stick that points somewhere is followed here as well
+  const sm = hyp(inp.mx, inp.mz), on = sm > 0.25 && inp.mx * d0 / sm > 0.8 && hyp(gx - p.x, 0) < 30 * K;
+  const aim = sm > 0.25 && !on;                       // a stick that points somewhere is followed here as well. Straight on, toward the goal line, is only the way he is running: nobody means to cross it out of play
   const want = Math.abs(inp.mz) > 0.75 && inp.mz * side > 0 ? 1 : Math.abs(inp.mz) > 0.93 ? -1 : 0;        // 1 near post, -1 far post
   let best = null, bs = -1e9;
   for (let i = 1; i < 11; i++) {

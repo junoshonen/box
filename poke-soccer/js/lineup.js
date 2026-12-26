@@ -1,7 +1,7 @@
 // Team building: pick a formation, tap a slot, search a Pokémon, drop it in.
 // Every Pokémon brings its own skill (a move tied to a playstyle), shown with it.
-import { DB, img, typeName, typeColor } from './data.js?v=34';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=34';
+import { DB, img, typeName, typeColor } from './data.js?v=35';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=35';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'pokesoccer.lineup.v1';

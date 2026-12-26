@@ -1,7 +1,8 @@
 // Broadcast-style 3D pitch with upright 2D Pokémon (three.js).
 import * as THREE from '../vendor/three.module.min.js';
-import { img } from './data.js?v=14';
-import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=14';
+import { styleOf } from './movefx.js?v=15';
+import { img } from './data.js?v=15';
+import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=15';
 
 const BLUE = 0x2a6cf0, RED = 0xe63a33, YEL = 0xffe640;
 const BALL_R = 0.36;   // drawn larger than a real ball so it reads on a phone
@@ -147,25 +148,34 @@ const FXT = {
   ground:   { c: [0xdcb46c, 0xb38c4c, 0x8c6c3c], tex: [9, 7, 15],  add: 0,    g: 7,   up: 2.0, sp: 2.6, life: [0.35, 0.7],  size: [0.6, 1.0], spin: 3 },
   rock:     { c: [0xcbb86c, 0x92876a, 0x6d644f], tex: [7, 7, 15],  add: 0,    g: 12,  up: 2.6, sp: 2.4, life: [0.4, 0.7],   size: [0.6, 0.45], spin: 8 },
   bug:      { c: [0xc2e03c, 0x94b824, 0xecfa98], tex: [1, 15, 5],  add: 0.8,  g: 0,   up: 0.3, sp: 3.2, life: [0.18, 0.4],  size: [0.55, 0.15], spin: 9 },
-  ghost:    { c: [0x8f70dc, 0x5b40a2, 0xcdb8ff], tex: [9, 0],      add: 0.8,  g: 0,   up: 0.9, sp: 0.9, life: [0.45, 0.9],  size: [0.7, 1.3], spin: 1 },
+  ghost:    { c: [0x6d45d0, 0x43248f, 0xa98cf4], tex: [9, 0],      add: 0.15,  g: 0,   up: 0.9, sp: 0.9, life: [0.45, 0.9],  size: [0.7, 1.3], spin: 1 },
   steel:    { c: [0xe6ecf5, 0xaeb8c8, 0xffffff], tex: [14, 1, 1],  add: 0.9,  g: 3,   up: 0.4, sp: 2.2, life: [0.2, 0.45],  size: [0.5, 0.2], spin: 6 },
-  fire:     { c: [0xffb43c, 0xff5a1e, 0xffe38c], tex: [3, 3, 0],   add: 1,    g: 0,   up: 3.4, sp: 1.3, life: [0.3, 0.6],   size: [1.05, 0.25], spin: 0, tip: 1 },
+  fire:     { c: [0xff8a1c, 0xff4410, 0xffc640], tex: [3, 3, 0],   add: 0.3,    g: 0,   up: 3.4, sp: 1.3, life: [0.3, 0.6],   size: [1.05, 0.25], spin: 0, tip: 1 },
   water:    { c: [0x4caaff, 0xa3d6ff, 0xffffff], tex: [4, 11, 15], add: 0.35, g: 9,   up: 2.2, sp: 2.4, life: [0.35, 0.65], size: [0.5, 0.3], spin: 0, tip: 1 },
-  grass:    { c: [0x72d250, 0xaaea6c, 0x3f9f3a], tex: [5, 5, 13],  add: 0,    g: 2.5, up: 1.0, sp: 2.2, life: [0.5, 0.9],   size: [0.7, 0.5], spin: 7 },
-  electric: { c: [0xfff36e, 0xffe420, 0xffffff], tex: [2, 2, 2, 1], add: 1,   g: 0,   up: 0,   sp: 2.6, life: [0.10, 0.26], size: [1.9, 1.3], spin: 0 },
-  psychic:  { c: [0xff70aa, 0xff9ec8, 0xc86cff], tex: [8, 0],      add: 1,    g: 0,   up: 0.2, sp: 0.6, life: [0.3, 0.55],  size: [0.4, 1.5], spin: 0 },
-  ice:      { c: [0xc2f4ff, 0xffffff, 0x90def2], tex: [6, 1, 0],   add: 0.9,  g: 1.5, up: 0.2, sp: 1.6, life: [0.4, 0.8],   size: [0.65, 0.3], spin: 3 },
-  dragon:   { c: [0x7c5eff, 0x4b30e2, 0xff7c5e], tex: [3, 0, 1],   add: 1,    g: 0,   up: 2.4, sp: 1.6, life: [0.3, 0.6],   size: [1.05, 0.3], spin: 0, tip: 1 },
+  grass:    { c: [0xb9f552, 0xe2ff8e, 0x8ae03a], tex: [5, 5, 5],   add: 0,    g: 2.5, up: 1.0, sp: 2.2, life: [0.5, 0.9],   size: [0.7, 0.5], spin: 7 },
+  electric: { c: [0xfff36e, 0xffe420, 0xffffff], tex: [2, 2, 2, 1], add: 0.45,   g: 0,   up: 0,   sp: 2.6, life: [0.10, 0.26], size: [1.9, 1.3], spin: 0 },
+  psychic:  { c: [0xff5fa2, 0xff93c4, 0xc05cff], tex: [8, 0],      add: 0.35,    g: 0,   up: 0.2, sp: 0.6, life: [0.3, 0.55],  size: [0.4, 1.5], spin: 0 },
+  ice:      { c: [0xc8f6ff, 0xffffff, 0x8ad8f4], tex: [6, 1, 0],   add: 0.3,  g: 1.5, up: 0.2, sp: 1.6, life: [0.4, 0.8],   size: [0.65, 0.3], spin: 3 },
+  dragon:   { c: [0x7350ff, 0x4526dc, 0xff7c5e], tex: [3, 0, 1],   add: 0.3,    g: 0,   up: 2.4, sp: 1.6, life: [0.3, 0.6],   size: [1.05, 0.3], spin: 0, tip: 1 },
   dark:     { c: [0x3a2f47, 0x1c1722, 0x8f62b3], tex: [9, 9, 0],   add: 0.15, g: 0,   up: 0.6, sp: 1.1, life: [0.4, 0.8],   size: [0.7, 1.4], spin: 1 },
   fairy:    { c: [0xffa6c9, 0xffd6ea, 0xffffff], tex: [1, 0],      add: 1,    g: 0,   up: 0.6, sp: 1.6, life: [0.3, 0.6],   size: [0.5, 0.2], spin: 5 },
 };
 const TRAIL_RATE = [0, 55, 65, 80, 120, 190, 130, 95];
 const GLOW = new Map();
-function FXT_GLOW(P) { if (!GLOW.has(P)) GLOW.set(P, { c: [P.c[0]], tex: [0], add: Math.max(0.6, P.add), g: 0, up: 0, sp: 0, life: [0.05, 0.09], size: [1.7, 1.4], spin: 0, tip: 1 }); return GLOW.get(P); }   // by kind: pass, through, cross, shot, power, finesse, chip
+function FXT_GLOW(P) { if (!GLOW.has(P)) GLOW.set(P, { c: [P.c[0]], tex: [0], add: Math.max(0.25, P.add * 0.7), g: 0, up: 0, sp: 0, life: [0.05, 0.09], size: [1.7, 1.4], spin: 0, tip: 1 }); return GLOW.get(P); }   // by kind: pass, through, cross, shot, power, finesse, chip
+
+// one-off shapes tinted like the move's type
+const SHAPED = new Map();
+const shaped = (key, make) => (P) => { let m = SHAPED.get(P); if (!m) SHAPED.set(P, m = {}); return m[key] || (m[key] = make(P)); };
+const FXT_RING = shaped('ring', (P) => ({ c: [P.c[0], P.c[P.c.length - 1]], tex: [8], add: Math.max(0.3, P.add), g: 0, up: 0, sp: 0, life: [0.28, 0.34], size: [0.8, 3.4], spin: 0 }));
+const FXT_HEX = shaped('hex', (P) => ({ c: P.c, tex: [14], add: 0.35, g: 0, up: 0, sp: 0, life: [0.4, 0.6], size: [0.75, 0.35], spin: 0.6 }));
+const FXT_HIT = shaped('hit', (P) => ({ c: [P.c[P.c.length - 1]], tex: [12], add: 1, g: 0, up: 0, sp: 0, life: [0.16, 0.2], size: [1.4, 2.8], spin: 1 }));
+const FXT_BLADE = shaped('blade', (P) => ({ ...P, g: 0, life: [0.32, 0.55], size: [Math.max(1.05, P.size[0] * 1.3), Math.max(0.75, P.size[1] * 1.3)], spin: Math.max(9, P.spin) }));
+const DUST = { c: [0xffffff, 0xdfe8d8], tex: [9, 15], add: 0, g: 3, up: 1, sp: 1.4, life: [0.2, 0.4], size: [0.3, 0.55], spin: 1 };
 
 class FX {
   constructor(scene) {
-    const N = this.N = 1000;
+    const N = this.N = 1800;
     this.n = 0; this.acc = 0;
     this.pos = new Float32Array(N * 3); this.col = new Float32Array(N * 4); this.inf = new Float32Array(N * 3); this.rot = new Float32Array(N);
     this.vel = new Float32Array(N * 3); this.life = new Float32Array(N); this.max = new Float32Array(N); this.grav = new Float32Array(N);
@@ -251,8 +261,8 @@ class FX {
 }
 
 export class View {
-  constructor(cv, types) {
-    this.cv = cv;
+  constructor(cv, db) {
+    const types = db.types; this.moves = db.moves || {}; this.cv = cv;
     this.tn = {}; for (const id in (types || {})) this.tn[id] = types[id].en;
     this.r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
     this.r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -271,13 +281,57 @@ export class View {
   }
 
   preset(type) { return FXT[this.tn[type]] || FXT.normal; }
+  look(id) { const m = this.moves[id]; return { P: this.preset(m ? m.t : 1), style: styleOf(id, m) }; }
+
+  // a move goes off around the one who uses it
+  cast(p, id) {
+    const { P, style } = this.look(id), f = this.fx, x = p.g.position.x, z = p.g.position.z, R = Math.random, h = p.h;
+    if (style === 'shield') { // a wall of light
+      f.spawn(FXT_RING(P), x, h * 0.5, z, 0, 0, 0, 1); f.spawn(FXT_RING(P), x, h * 0.5, z, 0, 0, 0, 0.7);
+      for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; f.spawn(FXT_HEX(P), x + Math.cos(a) * 1.9, 0.4 + R() * h, z + Math.sin(a) * 1.9, 0, 0.5, 0, 1); }
+    } else if (style === 'quake') { // the ground breaks open
+      for (let k = 0; k < 2; k++) f.spawn(FXT_RING(P), x, 0.2, z, 0, 0, 0, 1.2 - k * 0.4);
+      for (let i = 0; i < 34; i++) { const a = R() * 6.283, v = 5 + R() * 6; f.spawn(P, x + Math.cos(a), 0.15, z + Math.sin(a), Math.cos(a) * v, 2 + R() * 5, Math.sin(a) * v, 1.3); }
+    } else if (style === 'strike') { f.spawn(FXT_HIT(P), x, h * 0.45, z, 0, 0, 0, 1); f.burst(P, x, h * 0.4, z, 18, 1.5); }
+    else if (style === 'wings') { p.fly = 1; for (let i = 0; i < 26; i++) { const a = R() * 6.283; f.spawn(P, x + Math.cos(a) * 0.8, 0.5 + R() * h, z + Math.sin(a) * 0.8, Math.cos(a) * 3, 2 + R() * 4, Math.sin(a) * 3, 1.3); } }
+    else if (style === 'dash') { p.dash = 0.75; f.burst(P, x, 0.3, z, 14, 1.2); }
+    else if (style === 'aura') for (let i = 0; i < 30; i++) { const a = i * 0.8, r = 1.3; f.spawn(P, x + Math.cos(a) * r, 0.2 + i / 30 * h, z + Math.sin(a) * r, -Math.sin(a) * 3, 2.4, Math.cos(a) * 3, 1.15); }
+    else { f.spawn(FXT_RING(P), x, 0.3, z, 0, 0, 0, 0.7); f.burst(P, x, h * 0.35, z, 16, 1.2); }
+  }
+
+  // what travels with the ball
+  flight(id, kind, x, y, z, vx, vy, vz, dt, now) {
+    const { P, style } = this.look(id), f = this.fx, R = Math.random, v = Math.hypot(vx, vy, vz) || 1, ux = vx / v, uz = vz / v, sx = -uz, sz = ux;
+    f.spawn(FXT_GLOW(P), x, y, z, 0, 0, 0, kind >= 4 ? 1.5 : 1.1);
+    const n = (rate) => { this.acc2 = (this.acc2 || 0) + rate * dt; const k = Math.floor(this.acc2); this.acc2 -= k; return k; };
+    if (style === 'blades') for (let i = n(110); i > 0; i--) { // a swarm that flies beside the ball
+      const a = (R() - 0.5) * 3.4, b = 0.2 + R() * 1.9, back = R() * 1.6; f.spawn(FXT_BLADE(P), x + sx * a - ux * back, b + y * 0.6, z + sz * a - uz * back, vx * (0.9 + R() * 0.15) + sx * a * 0.6, vy * 0.6, vz * (0.9 + R() * 0.15) + sz * a * 0.6, 1);
+    } else if (style === 'spiral') for (let i = n(170); i > 0; i--) { // two arms winding round its path
+      const t = R() * dt, a = (now / 1000 - t) * 17 + (i & 1) * Math.PI, r = 1.25; f.spawn(P, x - vx * t + sx * Math.cos(a) * r, Math.max(0.1, y + 0.7 + Math.sin(a) * r), z - vz * t + sz * Math.cos(a) * r, vx * 0.08, 0, vz * 0.08, 1.05);
+    } else if (style === 'beam') for (let i = n(240); i > 0; i--) { const t = R() * dt; f.spawn(P, x - vx * t + (R() - 0.5) * 0.5, Math.max(0.1, y - vy * t + (R() - 0.5) * 0.5), z - vz * t + (R() - 0.5) * 0.5, vx * 0.05 + (R() - 0.5), (R() - 0.3) * 1.2, vz * 0.05 + (R() - 0.5), 1.35); }
+    else if (style === 'orb') { f.spawn(FXT_GLOW(P), x, y, z, 0, 0, 0, 2.6); if (R() < dt * 26) f.spawn(FXT_RING(P), x, y, z, vx * 0.5, 0, vz * 0.5, 0.42); f.trail(P, x, y, z, vx, vy, vz, 70, dt); }
+    else if (style === 'bolt') for (let i = n(95); i > 0; i--) { const t = R() * dt * 3; f.spawn(P, x - vx * t + (R() - 0.5) * 1.8, Math.max(0.2, y + (R() - 0.4) * 1.6), z - vz * t + (R() - 0.5) * 1.8, 0, 0, 0, 1.1); }
+    else f.trail(P, x, y, z, vx, vy, vz, TRAIL_RATE[kind] || 60, dt);
+  }
+
+  // afterimages of somebody moving faster than the eye
+  ghosts(dt) {
+    if (!this.gh) this.gh = Array.from({ length: 14 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthWrite: false })); s.center.set(0.5, 0); s.visible = false; s.life = 0; this.scene.add(s); return s; });
+    for (const s of this.gh) if (s.life > 0) { s.life -= dt; s.material.opacity = Math.max(0, s.life / 0.34) * 0.55; if (s.life <= 0) s.visible = false; }
+    for (const p of this.players) if (p.dash > 0) {
+      p.dash -= dt; p.gt = (p.gt || 0) - dt; if (p.gt > 0) continue; p.gt = 0.045;
+      const s = this.gh.find((q) => q.life <= 0); if (!s) continue;
+      s.material.map = p.mat.map; s.material.needsUpdate = true; s.scale.copy(p.s.scale); s.position.set(p.g.position.x, p.s.position.y, p.g.position.z - 0.02); s.life = 0.34; s.visible = true;
+    }
+  }
 
   // things that happened in the match: ['k', kind, type, player] kick · ['s', player, type] skill · ['t'|'b'|'v'|'i'|'a', player, type] duel won
   event(e) {
     const k = e[0];
+    if (k === 'm') { const p = this.players[e[1]]; if (p && this.moves[e[2]]) this.cast(p, e[2]); return; }
     if (k === 'h1') { const p = this.players[e[1]]; if (p) { p.air = 0.42; p.airK = e[3]; if (e[2]) this.fx.burst(this.preset(e[2]), p.g.position.x, e[3] ? 2.2 : 1.1, p.g.position.z, 26); } return; }      // header or volley
-    if (k === 'k') { if (!e[2]) return; const p = this.players[e[3]]; if (!p) return; const shot = e[1] === 'shoot' || e[1] === 'power' || e[1] === 'finesse' || e[1] === 'chip'; this.fx.burst(this.preset(e[2]), p.g.position.x, 0.3, p.g.position.z, shot ? 26 : 11, shot ? 1.5 : 0.9); return; }
-    if (k === 's' || k === 't' || k === 'b' || k === 'v' || k === 'i' || k === 'a') { const p = this.players[e[1]]; if (!p || !e[2]) return; this.fx.burst(this.preset(e[2]), p.g.position.x, k === 'a' ? 1.6 : 0.5, p.g.position.z, k === 'v' ? 28 : k === 's' ? 22 : 16, k === 'v' ? 1.6 : 1.1); }
+    if (k === 'k') { const p = this.players[e[3]]; if (!p) return; if (!e[2]) { this.fx.burst(DUST, p.g.position.x, 0.1, p.g.position.z, e[1] === 'power' ? 9 : 4, 0.8); return; } const shot = e[1] === 'shoot' || e[1] === 'power' || e[1] === 'finesse' || e[1] === 'chip'; this.fx.burst(this.preset(e[2]), p.g.position.x, 0.3, p.g.position.z, shot ? 26 : 11, shot ? 1.5 : 0.9); return; }
+    if (k === 's' || k === 't' || k === 'b' || k === 'v' || k === 'i' || k === 'a') { const p = this.players[e[1]]; if (!p) return; if (!e[2]) { if (k !== 'a' && k !== 's') this.fx.burst(DUST, p.g.position.x, 0.2, p.g.position.z, 7, 1); return; } this.fx.burst(this.preset(e[2]), p.g.position.x, k === 'a' ? 1.6 : 0.5, p.g.position.z, k === 'v' ? 28 : k === 's' ? 22 : 16, k === 'v' ? 1.6 : 1.1); }
   }
 
   buildStadium() {
@@ -455,10 +509,11 @@ export class View {
       else if (f & 128) { rot = (right ? 1 : -1) * 0.30; y += 0.12; }                       // swinging at the ball
       if (st === HOLD) y = 0.1;
       if (vs.cele === i) { y = Math.abs(Math.sin(now * 0.011)) * 1.1; rot = Math.sin(now * 0.011) * 0.2; }
-      if (p.air > 0) { p.air -= dt; const q = Math.sin(Math.max(0, p.air) / 0.42 * Math.PI); y += q * (p.airK ? 1.5 : 0.8); rot = (right ? 1 : -1) * q * (p.airK ? 0.35 : -0.9); }      // jumps to head it / swings a leg at it
+      if (p.air > 0) { p.air -= dt; const q = Math.sin(Math.max(0, p.air) / 0.42 * Math.PI); y += q * (p.fly ? 3.4 : p.airK ? 1.5 : 0.8); if (p.air <= 0) p.fly = 0; rot = (right ? 1 : -1) * q * (p.airK ? 0.35 : -0.9); }      // jumps to head it / swings a leg at it
       p.s.position.y = y + (st === DOWN || st === SLIDE ? 0.25 : 0);
       p.mat.rotation = rot;
     }
+    this.ghosts(dt);
     // ball
     const bx = this.vx(vs.bx), bz = this.vz(vs.bz);
     const dx = bx - this.ball.position.x, dz = -bz - this.ball.position.z;
@@ -466,9 +521,8 @@ export class View {
     // the assigned type of the kick rides along with the ball
     const by = vs.by + BALL_R, pb = this.pb;
     if (vs.fx && dt > 0 && Math.abs(bx - pb.x) + Math.abs(bz - pb.z) < 4) {
-      const P = this.preset(vs.fx & 31), kind = vs.fx >> 5, ivx = (bx - pb.x) / dt, ivy = (by - pb.y) / dt, ivz = -(bz - pb.z) / dt;
-      this.fx.trail(P, bx, by, -bz, ivx, ivy, ivz, TRAIL_RATE[kind] || 50, dt);
-      this.fx.spawn(FXT_GLOW(P), bx, by, -bz, 0, 0, 0, kind >= 4 ? 1.5 : 1.0);
+      const kind = vs.fx >> 10, ivx = (bx - pb.x) / dt, ivy = (by - pb.y) / dt, ivz = -(bz - pb.z) / dt;
+      this.flight(vs.fx & 1023, kind, bx, by, -bz, ivx, ivy, ivz, dt, now);
     }
     pb.x = bx; pb.y = by; pb.z = bz;
     if (Math.abs(dx) + Math.abs(dz) < 3) { this.ball.rotation.z -= dx / BALL_R; this.ball.rotation.x += dz / BALL_R; }

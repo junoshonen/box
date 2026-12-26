@@ -1,11 +1,11 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=14';
-import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=14';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=14';
-import * as sim from './sim.js?v=14';
-import { makeBot, botInput } from './bot.js?v=14';
-import { View } from './render.js?v=14';
-import { Pad } from './input.js?v=14';
-import { Net } from './net.js?v=14';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=15';
+import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=15';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=15';
+import * as sim from './sim.js?v=15';
+import { makeBot, botInput } from './bot.js?v=15';
+import { View } from './render.js?v=15';
+import { Pad } from './input.js?v=15';
+import { Net } from './net.js?v=15';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -41,9 +41,8 @@ const cleanTeam = (l) => ({
   n: cleanName(l && l.n),
   f: FORMATION_NAMES.includes(l && l.f) ? l.f : '4-4-2',
   m: Array.from({ length: 11 }, (_, i) => (l && Array.isArray(l.m) && DB.byId.has(l.m[i]) ? l.m[i] : 1)),
-  a: Array.from({ length: 11 }, (_, i) => [0, 1, 2, 3].map((k) => (l && Array.isArray(l.a) && Array.isArray(l.a[i]) && l.a[i][k] === 1 ? 1 : 0))),
 });
-const randomTeam = () => ({ n: '연습 상대', f: FORMATION_NAMES[(Math.random() * FORMATION_NAMES.length) | 0], m: Array.from({ length: 11 }, () => DB.mons[(Math.random() * DB.mons.length) | 0].id), a: Array.from({ length: 11 }, () => [0, 1, 2, 3].map(() => (Math.random() < 0.5 ? 0 : 1))) });
+const randomTeam = () => ({ n: '연습 상대', f: FORMATION_NAMES[(Math.random() * FORMATION_NAMES.length) | 0], m: Array.from({ length: 11 }, () => DB.mons[(Math.random() * DB.mons.length) | 0].id) });
 const total = (id) => DB.byId.get(id).s.reduce((a, c) => a + c, 0);
 const aceOf = (t) => t.m.filter(Boolean).reduce((a, c) => (total(c) > total(a) ? c : a), t.m.find(Boolean));
 
@@ -163,7 +162,7 @@ function drawBoard(t, op) {
 
 // ------------------------------------------------------------------ match
 async function startMatch(role, teams, seed) {
-  const lite = teams.map((t) => ({ f: t.f, mons: t.m.map((id, i) => ({ ...monLite(id), a: t.a[i] })) }));
+  const lite = teams.map((t) => ({ f: t.f, mons: t.m.map(monLite) }));
   const my = role === 'guest' ? 1 : 0, S0 = sim.createMatch(lite, seed);
   const g = G = {
     role, my, teams, S: role === 'guest' ? null : S0, bot: role === 'solo' ? makeBot(seed) : null,
@@ -171,11 +170,11 @@ async function startMatch(role, teams, seed) {
     acc: 0, last: performance.now(), snaps: [], offs: [], gin: { mx: 0, mz: 0, spr: false, prs: false }, evq: [], sendAt: 0, lastIn: '',
     pred: { id: -1, x: 0, z: 0, vx: 0, vz: 0, fx: 1, fz: 0 },
     vs: { bx: sim.L / 2, by: 0, bz: sim.Wd / 2, owner: -1, ctrl: -1, opc: -1, press: -1, flip: my === 1, target: null, sp: null, fx: 0, aim: null, cele: -1, px: new Float32Array(22), pz: new Float32Array(22), pf: new Uint16Array(22) },
-    time: sim.MATCH_SECONDS, phase: 0, cd: 3, score: [0, 0], lastTeam: my, over: false, endAt: 0, ready: false, lastNet: performance.now() + 60000, scorer: -1, goalAt: 0, stats: null, kicker: -1, set: 0, setTeam: 0, call: null, rec: [], replay: false, rSkip: false, kickT: 0, frames: 0,
+    time: sim.MATCH_SECONDS, phase: 0, cd: 3, score: [0, 0], lastTeam: my, over: false, endAt: 0, ready: false, lastNet: performance.now() + 60000, scorer: -1, goalAt: 0, stats: null, kicker: -1, set: 0, setTeam: 0, call: null, mv: [0, 1, 2].map(() => ({ id: -1, t: -1e9, m: null })), rec: [], replay: false, rSkip: false, kickT: 0, frames: 0,
     intro: true, skipped: false, skipMe: false, skipOp: false, wake: null, scene: null, mode: '',
     skip() { this.skipped = true; if (this.wake) this.wake(); },
   };
-  if (!view) view = new View($('#cv'), DB.types);
+  if (!view) view = new View($('#cv'), DB);
   pad.reset(); fitGame();
   for (const [k, t] of [[0, teams[my]], [1, teams[1 - my]]]) { const a = img(aceOf(t)); for (const p of ['s', 'l', 'r']) { $(`#${p}i${k}`).src = a; $(`#${p}n${k}`).textContent = t.n; } }
   $('#myform').textContent = teams[my].f;
@@ -194,6 +193,9 @@ async function startMatch(role, teams, seed) {
 
 function onEvent(e) {
   if (view && !(G && G.intro)) view.event(e);
+  if (e[0] === 'm' && Number.isInteger(e[1]) && e[1] >= 0 && e[1] < 22 && DB.moves[e[2]]) { // a skill goes off: its move is named over his head for a moment
+    const L3 = G.mv, k = L3.findIndex((q) => q.id === e[1]); const q = k >= 0 ? L3[k] : L3.reduce((a, c) => (c.t < a.t ? c : a)); q.id = e[1]; q.t = performance.now(); q.m = DB.moves[e[2]];
+  }
   if (e[0] === 'f' || e[0] === 'o') { // whistle: what for, who, and the card
     const id = Number.isInteger(e[1]) && e[1] >= 0 && e[1] < 22 ? e[1] : 0, c = e[0] === 'f' ? e[3] : 0;
     G.call = { text: e[0] === 'o' ? '오프사이드' : e[4] ? '페널티킥' : '파울', who: G.names[(id / 11) | 0][id % 11], card: c === 1 ? 'y' : c === 2 ? 'r' : c === 3 ? 'y yr' : '' };
@@ -328,6 +330,7 @@ function hud(now) {
   const inPlay = G.phase === 1 || G.phase === 0 || G.phase === 3 || G.phase === 7 || G.phase === 8, me = vs.ctrl, fm = me >= 0 && inPlay ? view.footOf(me) : null, fo = vs.opc >= 0 && inPlay ? view.footOf(vs.opc) : null;
   put('#tag', fm ? view.headOf(me) : null);
   put('#tag2', vs.press >= 0 && inPlay && view.footOf(vs.press) ? view.headOf(vs.press) : null);          // the team-mate who is pressing for me
+  for (let i = 0; i < 3; i++) { const q = G.mv[i], on = q.m && now - q.t < 1100 && !G.replay, h = on && view.footOf(q.id) ? view.headOf(q.id) : null; if (h) { text('#mv' + i, q.m.n); if (H['mc' + i] !== q.m.t) { H['mc' + i] = q.m.t; $('#mv' + i).style.background = typeColor(q.m.t); } h.y -= Math.min(1, (now - q.t) / 140) * 8 + 8; } put('#mv' + i, h); }
   const ga = pad.gauge(now); if (ga && ga.live) G.kicker = me; const gf = ga && G.kicker >= 0 && inPlay ? view.footOf(G.kicker) : null;
   flag('#gauge', 'on', !!gf);
   if (gf) { put('#gauge', gf, '-50%', '0'); const st = $('#gauge').firstChild.style; st.clipPath = `inset(0 ${(100 - ga.v * 100).toFixed(1)}% 0 0)`; st.background = ga.v < 0.2 ? '#4fe02a' : ga.v < 0.52 ? '#b4f02a' : ga.v < 0.66 ? '#f2e01f' : ga.v < 0.8 ? '#f6a51c' : ga.v < 0.92 ? '#ff6a1c' : '#ff2f24'; }
@@ -421,7 +424,7 @@ async function boot() {
   fitGame(); addEventListener('resize', fitGame);
   try { await loadData(); } catch (e) { show('lineup'); $('#lpitch').textContent = '포켓몬 자료를 불러오지 못했습니다'; return; }
   sim.setTypeChart(DB.chart);
-  pad = new Pad(() => gameRot); try { view = new View($('#cv'), DB.types); } catch (e) { view = null; }       // no 3D right now: the first screens still work
+  pad = new Pad(() => gameRot); try { view = new View($('#cv'), DB); } catch (e) { view = null; }       // no 3D right now: the first screens still work
   fitGame();
   initLineup(home);
   $('#nick').addEventListener('change', () => { const n = cleanName($('#nick').value); store.set('pokesoccer.name', n); $('#nick').value = n; });

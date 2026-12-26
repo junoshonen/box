@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1020">
 <title>포켓몬 축구</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=14">
+<link rel="stylesheet" href="css/style.css?v=15">
 </head>
 <body>
 <div id="app">
@@ -40,12 +40,6 @@
   </section>
 
   <!-- 타입 배정: 행동마다 쓸 타입 -->
-  <section id="editor" class="sheet hidden">
-    <div class="edcard">
-      <div class="edhead"><img id="edimg" alt=""><b id="edname"></b><span class="grow"></span><button id="edswap" class="pill">교체</button><button id="edok" class="xbtn" aria-label="확인">✓</button></div>
-      <div id="edrows" class="edrows"></div>
-    </div>
-  </section>
 
   <!-- 상대 찾기 -->
   <section id="matching" class="screen land hidden">
@@ -81,6 +75,7 @@
       <div id="tagname" class="foot"></div>
       <div id="opname" class="foot"></div>
       <div id="tag2" class="tag"><i></i></div>
+      <div id="mv0" class="mv"></div><div id="mv1" class="mv"></div><div id="mv2" class="mv"></div>
       <div id="gauge" class="gauge"><b></b></div>
       <canvas id="mini" class="mini" width="430" height="256"></canvas>
       <div id="stickzone" class="stickzone"><div id="stick" class="stick"><div id="arc" class="arc"></div><div id="knob" class="knob"></div></div></div>
@@ -109,6 +104,6 @@
 
 </div>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=14"></script>
+<script type="module" src="js/main.js?v=15"></script>
 </body>
 </html>

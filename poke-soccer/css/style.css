@@ -64,18 +64,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 /* ---------- type per action */
 #editor { align-items: center; justify-content: center; background: rgba(4, 7, 16, .88); }
-.edcard { width: min(92%, calc(var(--u) * 118)); background: var(--panel); border: 1px solid var(--line); border-radius: calc(var(--u) * 3.4); padding: calc(var(--u) * 3); }
-.edhead { display: flex; align-items: center; gap: calc(var(--u) * 2); margin-bottom: calc(var(--u) * 2); }
-.edhead img { width: calc(var(--u) * 15); height: calc(var(--u) * 15); object-fit: contain; image-rendering: pixelated; }
-.edhead b { font-size: calc(var(--u) * 5); }
-.grow { flex: 1; }
-.pill { padding: calc(var(--u) * 2) calc(var(--u) * 4); border-radius: 99px; background: #1b2542; border: 1px solid var(--line); font-weight: 700; }
-.edrows { display: grid; gap: calc(var(--u) * 1.5); }
-.edrow { display: grid; grid-template-columns: calc(var(--u) * 17) 1fr 1fr; gap: calc(var(--u) * 1.5); align-items: center; }
-.edrow span { font-weight: 800; font-size: calc(var(--u) * 4); }
-.tchip { padding: calc(var(--u) * 1.9) 0; border-radius: calc(var(--u) * 2); font-weight: 800; font-size: calc(var(--u) * 3.8); color: #8e98b6; background: #0d1326; border: calc(var(--u) * .4) solid #24304f; }
-.tchip.on { color: #fff; background: var(--c); border-color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
-.dbg { position: fixed; left: 4px; bottom: 4px; z-index: 99; max-width: 96vw; font: 11px/1.35 monospace; color: #9f9; background: rgba(0, 0, 0, .7); padding: 4px 6px; white-space: pre-wrap; pointer-events: none; }
+
 
 /* ---------- shared pieces */
 :root { --mint: #2ee6a6; --sl: max(calc(var(--u) * 6), env(safe-area-inset-left)); --sr: max(calc(var(--u) * 6), env(safe-area-inset-right)); }
@@ -221,3 +210,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .call span { font-size: calc(var(--u) * 4); font-weight: 700; display: block; } .call span:empty { display: none; }
 .ccard { display: none; width: calc(var(--u) * 6.6); height: calc(var(--u) * 9.4); border-radius: calc(var(--u) * .9); transform: rotate(7deg); } .ccard.y { display: block; background: #ffd72e; } .ccard.r { display: block; background: #e5322b; } .ccard.yr { background: linear-gradient(100deg, #ffd72e 42%, #e5322b 43%); }
 .rlabel { position: absolute; left: var(--sl); top: calc(var(--u) * 5); padding: calc(var(--u) * 1.2) calc(var(--u) * 3.4); background: rgba(8, 14, 30, .8); font-weight: 800; font-size: calc(var(--u) * 4.4); border-radius: calc(var(--u) * 1); pointer-events: none; }
+
+/* the move of a Pokémon and what it has to do for it */
+.sk { font-weight: 800; font-size: calc(var(--u) * 2.7); line-height: 1.55; padding: 0 calc(var(--u) * 1.3); border-radius: calc(var(--u) * .7); color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, .55); white-space: nowrap; margin-top: calc(var(--u) * .6); }
+.pl { font-weight: 700; font-size: calc(var(--u) * 2.5); line-height: 1.45; color: #dfe6f6; white-space: nowrap; }
+.slot .ring { width: calc(var(--u) * 11); height: calc(var(--u) * 11); } .slot .nm { margin-top: calc(var(--u) * -1.4); z-index: 1; line-height: 1.35; } .slot .sk { font-size: calc(var(--u) * 2.4); line-height: 1.35; margin-top: calc(var(--u) * .25); z-index: 1; }
+.mv { position: absolute; left: 0; top: 0; visibility: hidden; font-weight: 900; font-size: calc(var(--u) * 4.4); line-height: 1.4; padding: 0 calc(var(--u) * 1.8); border-radius: calc(var(--u) * .8); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); white-space: nowrap; }

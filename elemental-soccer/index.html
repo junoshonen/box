@@ -9,7 +9,7 @@
       content="Elemental Soccer. 키보드로 하는 컴퓨터용 3D 축구 게임. 불, 물, 풀, 빛, 악, 에스퍼, 고스트, 바람, 땅, 전기 10종족 외계 선수들이 우주도시 경기장에서 11대11로 붙는다. 퀵 매치, 내 팀, 종족 도감, 설정. 원소 축구, 풋볼 게임."
     />
     <link rel="stylesheet" href="fonts.css?v=5a3a1da3" />
-    <link rel="stylesheet" href="style.css?v=5f86b1a5" />
+    <link rel="stylesheet" href="style.css?v=d2b5c38b" />
   </head>
   <body data-page="menu">
     <canvas id="cv"></canvas>
@@ -73,7 +73,7 @@
         </div>
       </div>
       <div class="tv f">
-        <span class="n w">4-3-3</span
+        <button class="btn" id="form"></button
         ><span class="f g20"><span class="mut">팀 능력치</span><span class="n" id="tovr"></span></span>
       </div>
       <div id="pitch">
@@ -191,6 +191,11 @@
       <p id="subm"></p>
       <button id="subx" class="btn pri">돌아가기</button>
     </section>
+    <section class="scr ct" id="tacs" hidden>
+      <h2>전술</h2>
+      <div id="tacb"></div>
+      <div class="list"><button id="tacx" class="mi">돌아가기</button></div>
+    </section>
     <section class="scr ct" id="pause" hidden>
       <h2 id="ph">멈춤</h2>
       <div id="pcw">
@@ -199,7 +204,7 @@
       </div>
       <div class="list">
         <button id="go" class="mi">계속하기</button><button id="chg" class="mi">선수 교체</button
-        ><button id="quit" class="mi">나가기</button>
+        ><button id="tact" class="mi">전술</button><button id="quit" class="mi">나가기</button>
       </div>
     </section>
     <section class="scr ct" id="result" hidden>
@@ -221,6 +226,6 @@
     <script src="sp_wind.js?v=f795ec6d"></script>
     <script src="sp_earth.js?v=4182614e"></script>
     <script src="sp_electric.js?v=827e2cea"></script>
-    <script src="game.js?v=9bcc94ce"></script>
+    <script src="game.js?v=c25c879f"></script>
   </body>
 </html>

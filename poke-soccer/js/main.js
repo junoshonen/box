@@ -1,15 +1,15 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=21';
-import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=21';
-import * as snd from './sound.js?v=21';
-import { initHowto } from './howto.js?v=21';
-import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=21';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=21';
-import { PLAY_GROUP } from './skills.js?v=21';
-import * as sim from './sim.js?v=21';
-import { makeBot, botInput } from './bot.js?v=21';
-import { View } from './render.js?v=21';
-import { Pad } from './input.js?v=21';
-import { Net, newCode } from './net.js?v=21';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=22';
+import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=22';
+import * as snd from './sound.js?v=22';
+import { initHowto } from './howto.js?v=22';
+import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=22';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=22';
+import { PLAY_GROUP } from './skills.js?v=22';
+import * as sim from './sim.js?v=22';
+import { makeBot, botInput } from './bot.js?v=22';
+import { View } from './render.js?v=22';
+import { Pad } from './input.js?v=22';
+import { Net, newCode } from './net.js?v=22';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -23,11 +23,12 @@ let view = null, pad = null, net = null, G = null, raf = 0, gameRot = false, myT
 
 function fitGame() {
   const w = innerWidth, h = innerHeight;
-  gameRot = h > w;
+  gameRot = h > w && !matchMedia('(pointer: fine)').matches;             // a phone held upright gets the picture turned; a computer window does not
   $('#app').classList.toggle('rot', gameRot);
   const gw = gameRot ? h : w, gh = gameRot ? w : h;
   document.documentElement.style.setProperty('--gw', gw + 'px');
   document.documentElement.style.setProperty('--gh', gh + 'px');
+  document.documentElement.style.setProperty('--u', Math.min(gh, gw / 1.7) / 100 + 'px');      // windows that are nearly square get smaller lettering, so that everything still fits
   if (view) view.resize(gw, gh);
 }
 

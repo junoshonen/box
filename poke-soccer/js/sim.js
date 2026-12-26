@@ -1,6 +1,6 @@
 // Match simulation. Pure logic (no DOM): the host runs it, and tests run it headless.
 // Team 0 attacks toward +x (its goal is at x=0), team 1 attacks toward -x.
-import { FORMATIONS } from './formations.js?v=27';
+import { FORMATIONS } from './formations.js?v=28';
 
 // The pitch is K times a real one in every direction (goals and boxes too). Players, their speed and their reach are not scaled,
 // so K is how much room there is around each player.
@@ -1279,10 +1279,7 @@ function doRestart(S) {
   for (const p of P) { if (p.st !== OK && p.st !== HOLD && p.st !== OUT) { p.st = OK; p.stT = 0; } p.cdT = 0; }
   b.off = null; b.free = 3;                          // no offside straight from a goal kick, throw or corner
   if (r.type === 'goalkick') {
-    const gk = P[t * 11];
-    gk.x = ownGoalX(t) + dir(t) * 5.5 * K; gk.z = Wd / 2; gk.vx = gk.vz = 0; gk.st = OK;
-    b.x = gk.x; b.z = gk.z; b.y = 0; b.vx = b.vy = b.vz = 0;
-    control(S, gk);
+    whistle(S, { type: 'gk', direct: false, team: t, x: ownGoalX(t) + dir(t) * 5.5 * K, z: Wd / 2 + (r.z < Wd / 2 ? -1 : 1) * 4 * K }, 1.5);      // the keeper puts it down and takes it when told to
     return;
   }
   if (r.type === 'corner') whistle(S, { type: 'ck', direct: false, team: t, x: r.x < L / 2 ? 0.4 : L - 0.4, z: r.z < Wd / 2 ? 0.4 : Wd - 0.4 }, 1.9);
@@ -1363,12 +1360,12 @@ function arrange(S) {
   const team = (k) => P.filter((p) => p.team === k && p.role !== 'GK' && p.st !== OUT);
   const mine = team(t), foes = team(o), near = (a, c) => hyp(a.x - s.x, a.z - s.z) - hyp(c.x - s.x, c.z - s.z);
   if (s.type === 'ck') { cornerPlaces(S, s, mine, foes); return; }
-  const tk = s.shot ? mine.reduce((a, c) => (c.sho + c.pas * 0.3 + (has1(c, 'db') ? 80 : 0) > a.sho + a.pas * 0.3 + (has1(a, 'db') ? 80 : 0) ? c : a)) : mine.slice().sort(near)[0];
+  const tk = s.type === 'gk' ? P[t * 11] : s.shot ? mine.reduce((a, c) => (c.sho + c.pas * 0.3 + (has1(c, 'db') ? 80 : 0) > a.sho + a.pas * 0.3 + (has1(a, 'db') ? 80 : 0) ? c : a)) : mine.slice().sort(near)[0];
   b.x = s.x; b.z = s.z; b.y = 0; b.vx = b.vy = b.vz = 0;
   const ox = tk.x, oz = tk.z; tk.x = s.x; tk.z = s.z; b.owner = tk.id; computeAI(S); b.owner = -1; tk.x = ox; tk.z = oz;
   s.taker = tk.id; b.lastTeam = t; b.lastKicker = tk.id;
   let ux = gx - s.x, uz = cz - s.z; const n = hyp(ux, uz) || 1; ux /= n; uz /= n; if (!s.shot) { ux = d0; uz = 0; }
-  s.ux = ux; s.uz = uz; const back = s.shot ? 3.2 : 1.3;
+  s.ux = ux; s.uz = uz; const back = s.shot || s.type === 'gk' ? 3.2 : 1.3;
   if (s.type === 'ti') { throwPlaces(S, s, mine.filter((p) => p !== tk), foes); tk.tx = s.x; tk.tz = s.z + (s.z < cz ? -0.5 : 0.5); S.ctrl[t] = tk.id; S.ctrl[o] = nearestOutfieldBut(S, o, s.x, s.z, s.wall); s.ready = true; return; }
   if (s.type === 'pk') {
     const line = gx - d0 * 18.5 * K; let k = 0;
@@ -1392,6 +1389,10 @@ function arrange(S) {
     for (const p of foes) if (!s.wall.includes(p.id)) { const dx = p.tx - s.x, dz = p.tz - s.z, d = hyp(dx, dz) || 1; if (d < 9.15 * K) { p.tx = clamp(s.x + dx / d * 9.15 * K, 1, L - 1); p.tz = clamp(s.z + dz / d * 9.15 * K, 1, Wd - 1); } }
     const line = Math.max(...foes.map((p) => uOf(t, p.tx)), L / 2) - 0.4;                                // the attackers start onside
     for (const p of mine) if (p !== tk && uOf(t, p.tx) > line) p.tx = t === 0 ? line : L - line;
+  }
+  if (s.type === 'gk') { // two defenders split to the corners of the box for the short one; the other side stays out of it
+    fill(mine.filter((p) => p.role === 'DF'), [-1, 1].map((k) => [ownGoalX(t) + d0 * 10 * K, cz + k * 19 * K]), (p, q) => { p.tx = q[0]; p.tz = q[1]; });
+    for (const p of foes) if (uOf(t, p.tx) < 25 * K) p.tx = ownGoalX(t) + d0 * 25 * K;
   }
   tk.tx = clamp(s.x - ux * back, -2, L + 2); tk.tz = clamp(s.z - uz * back, -2, Wd + 2);
   S.ctrl[t] = tk.id;
@@ -1477,7 +1478,7 @@ function stepSet(S, dt) {
   if (!live && !s.ready) { // the whistle has gone: everyone slows down, then walks into place
     for (const p of P) { if (p.st === OUT) continue; p.vx *= 0.9; p.vz *= 0.9; p.x += p.vx * dt; p.z += p.vz * dt; p.sprint = false; }
     b.vx *= 0.92; b.vz *= 0.92; b.x += b.vx * dt; b.z += b.vz * dt; if (b.y > 0) { b.vy -= G * dt; b.y = Math.max(0, b.y + b.vy * dt); }
-    if (s.T - S.phaseT > (s.type === 'ck' || s.type === 'ti' ? 0.05 : s.T > 2 ? 1.1 : 0.7)) arrange(S);
+    if (s.T - S.phaseT > (s.type === 'ck' || s.type === 'ti' || s.type === 'gk' ? 0.05 : s.T > 2 ? 1.1 : 0.7)) arrange(S);
   }
   if (s.ready) for (const p of P) {
     if (p.st === OUT || (live && p.id === s.taker && s.run >= 0)) continue;
@@ -1491,7 +1492,7 @@ function stepSet(S, dt) {
       if (!s.ready) arrange(S);
       const all = s.type === 'pk';
       for (const p of P) if (p.st !== OUT && (all || p.id === s.taker || s.wall.includes(p.id))) { p.x = p.tx; p.z = p.tz; p.vx = p.vz = 0; }
-      S.phase = s.type === 'pk' ? 'pk' : 'fk'; S.phaseT = s.type === 'ti' ? 6 : 9; if (s.type === 'ti') b.y = 2.4;
+      S.phase = s.type === 'pk' ? 'pk' : 'fk'; S.phaseT = s.type === 'ti' ? 6 : s.type === 'gk' ? 15 : 9; if (s.type === 'ti') b.y = 2.4;
     }
     return;
   }
@@ -1524,7 +1525,7 @@ function stepSet(S, dt) {
     doShot(S, tk, sub, a, a.pw, { k: 'pk', side: Math.abs(a.mz) > 0.35 ? Math.sign(a.mz) : 0, dive: s.dive });
     S.ctrl[o] = nearestOutfield(S, o, b.x, b.z, -1);
   } else if (sub) doShot(S, tk, sub, a, a.pw, { k: 'fk', side: Math.abs(a.mz) > 0.3 ? Math.sign(a.mz) : -Math.sign(gk.z - Wd / 2) || 1 });
-  else strike(S, tk, a);
+  else { if (s.type === 'gk') b.free = 3; strike(S, tk, a); if (tk.role === 'GK' && S.ctrl[t] === tk.id) S.ctrl[t] = nearestOutfield(S, t, b.fl ? b.fl.tp.x : b.x, b.fl ? b.fl.tp.z : b.z, -1); }
   S.set = null;
 }
 function diveNow(gk, side) { if (!side) return; gk.st = DIVE; gk.stT = 0.95; gk.vz = side * 36; gk.vx = 0; }
@@ -1625,9 +1626,9 @@ export function step(S) {
 
 // ------------------------------------------------------------------ compact state for drawing / sending
 // [tick, time*10, phase, score0, score1, kick-off (seconds left, or -1-team when that team may start it), ball x,y,z *100, owner, ctrl0, ctrl1, ball effect, 
-//  ends changed, set piece (1 free kick in range, 2 other free kick, 3 penalty, 4 corner, 5 throw-in), team that takes it, (x*100, z*100, flags) x22]
+//  ends changed, set piece (1 free kick in range, 2 other free kick, 3 penalty, 4 corner, 5 throw-in, 6 goal kick), team that takes it, (x*100, z*100, flags) x22]
 export const SNAP_P = 16;
-export const setCode = (S) => (!S.set ? 0 : S.set.type === 'pk' ? 3 : S.set.type === 'ck' ? 4 : S.set.type === 'ti' ? 5 : S.set.shot ? 1 : 2);
+export const setCode = (S) => (!S.set ? 0 : S.set.type === 'pk' ? 3 : S.set.type === 'ck' ? 4 : S.set.type === 'ti' ? 5 : S.set.type === 'gk' ? 6 : S.set.shot ? 1 : 2);
 // 256: no tackle can happen with this player right now (just beaten, on the ground, or only just got the ball); his ring is drawn faint
 export function flagsOf(S, p) {
   const calm = p.id === S.ball.owner ? p.imT > 0 || p.st === HOLD : p.cdT > 0 || p.st !== OK;

@@ -1,17 +1,17 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=27';
-import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=27';
-import { initUpdate } from './update.js?v=27';
-import * as snd from './sound.js?v=27';
-import { initHowto } from './howto.js?v=27';
-import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=27';
-import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=27';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=27';
-import { PLAY_GROUP } from './skills.js?v=27';
-import * as sim from './sim.js?v=27';
-import { makeBot, botInput } from './bot.js?v=27';
-import { View } from './render.js?v=27';
-import { Pad } from './input.js?v=27';
-import { Net, newCode } from './net.js?v=27';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=28';
+import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=28';
+import { initUpdate } from './update.js?v=28';
+import * as snd from './sound.js?v=28';
+import { initHowto } from './howto.js?v=28';
+import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=28';
+import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=28';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=28';
+import { PLAY_GROUP } from './skills.js?v=28';
+import * as sim from './sim.js?v=28';
+import { makeBot, botInput } from './bot.js?v=28';
+import { View } from './render.js?v=28';
+import { Pad } from './input.js?v=28';
+import { Net, newCode } from './net.js?v=28';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -458,7 +458,7 @@ function hud(now) {
   flag('#rlabel', 'hidden', !G.replay); if (!G.intro) { const canSkip = G.replay || (brk && !G.over); flag('#skip', 'hidden', !canSkip); if (canSkip) text('#skip', G.rSkip && G.role !== 'solo' ? '» 1/2' : '»'); }
   // the whistle
   const wh = G.phase === 6; flag('#call', 'hidden', !wh);
-  if (wh) { const c = G.call || { text: ['프리킥', '프리킥', '프리킥', '페널티킥', '코너킥', '스로인'][G.set] || '프리킥', who: '', card: '' }; text('#ctext', c.text); text('#cwho', c.card ? c.who : ''); if (H.card !== c.card) { H.card = c.card; $('#ccard').className = 'ccard ' + c.card; } } else G.call = null;
+  if (wh) { const c = G.call || { text: ['프리킥', '프리킥', '프리킥', '페널티킥', '코너킥', '스로인', '골킥'][G.set] || '프리킥', who: '', card: '' }; text('#ctext', c.text); text('#cwho', c.card ? c.who : ''); if (H.card !== c.card) { H.card = c.card; $('#ccard').className = 'ccard ' + c.card; } } else G.call = null;
   const nt = G.note && now - G.note.t < 1600 && G.phase === 1; flag('#note', 'hidden', !nt); if (nt) { text('#ntext', G.note.s); flag('#ncard', 'hidden', !G.note.y); }
   vs.cele = cele ? G.scorer : -1;
   if (cele && G.goalCard !== G.goalAt) {
@@ -481,7 +481,7 @@ function hud(now) {
   // what the buttons do right now
   const mineX = my === 1 ? sim.L - vs.bx : vs.bx;
   let mode = 'none'; if (G.phase === 0) { if (G.cd === -1 - my) mode = 'ko'; } else if (G.phase === 1) mode = G.lastTeam === my ? 'atk' : 'def';
-  else if (G.phase === 7 || G.phase === 8) { G.lastTeam = G.setTeam; mode = G.phase === 8 ? (G.setTeam === my ? 'pk' : 'pkd') : G.setTeam === my ? (G.set === 4 ? 'ck' : G.set === 5 ? 'ti' : 'fk') : 'none'; }
+  else if (G.phase === 7 || G.phase === 8) { G.lastTeam = G.setTeam; mode = G.phase === 8 ? (G.setTeam === my ? 'pk' : 'pkd') : G.setTeam === my ? (G.set === 4 ? 'ck' : G.set === 5 ? 'ti' : G.set === 6 ? 'gk' : 'fk') : 'none'; }
   pad.setMode(mode, mode === 'fk' ? G.set !== 1 : mode === 'atk' && mineX < sim.L / 2);
   // free kicks in range and penalties: a closer camera, and a mark in the goal where the stick is pointing
   vs.target = null; const gx = G.setTeam === 0 ? sim.L : 0;

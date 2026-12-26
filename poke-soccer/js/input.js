@@ -16,12 +16,13 @@ const SW = {
     bS: { u: ['Su!', '개인기'], d: ['Sd!', '개인기'], l: ['Sl!', '개인기'], r: ['Sr!', '개인기'] } },
   def: { b1: {}, b2: { d: ['GK', '키퍼\n나오기'] }, b3: {}, bS: { l: ['Sl!', '강한\n태클'] } },
   fk: { b1: { u: ['B1u', '띄우기'], l: ['B1l', '드리븐\n패스'], r: ['B1r', '드리븐\n띄우기'] }, b2: { u: ['B2u', '로빙\n스루'] }, b3: { u: ['B3u', '칩 슛'], r: ['B3r', '파워 슛'], d: ['B3d', '감아차기'] }, bS: {} },
+  gk: { b1: { u: ['B1u', '띄우기'], l: ['B1l', '드리븐\n패스'], r: ['B1r', '드리븐\n띄우기'] }, b2: { u: ['B2u', '로빙\n스루'] }, b3: {}, bS: {} },
   ck: { b1: {}, b2: {}, b3: { r: ['B3r', '낮고\n빠르게'] }, bS: {} }, ti: { b1: {}, b2: {}, b3: {}, bS: {} },
   pk: { b1: {}, b2: {}, b3: { u: ['B3u', '칩 슛'], r: ['B3r', '파워 슛'], d: ['B3d', '감아차기'] }, bS: {} }, pkd: { b1: {}, b2: {}, b3: {}, bS: {} },
   ko: { b1: {}, b2: {}, b3: {}, bS: {} }, none: { b1: {}, b2: {}, b3: {}, bS: {} },
 };                                                                      // "!" = happens during the swipe, not on release
-const LABEL = { atk: { b1: '패스', b2: '스루', b3: '슛', bS: '질주\n&\n스킬' }, def: { b1: '변경', b2: '압박 수비', b3: '슬라이딩', bS: '질주\n&\n태클' }, ko: { b1: '킥오프' }, ck: { b1: '짧은\n패스', b3: '크로스' }, ti: { b1: '던지기' }, fk: { b1: '패스', b2: '스루', b3: '슛' }, pk: { b3: '슛' }, pkd: { bS: '다이빙' }, none: {} };
-const KICKS = new Set(['atk', 'fk', 'pk', 'ck', 'ti']);                              // modes in which the buttons kick the ball
+const LABEL = { atk: { b1: '패스', b2: '스루', b3: '슛', bS: '질주\n&\n스킬' }, def: { b1: '변경', b2: '압박 수비', b3: '슬라이딩', bS: '질주\n&\n태클' }, ko: { b1: '킥오프' }, ck: { b1: '짧은\n패스', b3: '크로스' }, ti: { b1: '던지기' }, gk: { b1: '패스', b2: '스루', b3: '길게\n차기' }, fk: { b1: '패스', b2: '스루', b3: '슛' }, pk: { b3: '슛' }, pkd: { bS: '다이빙' }, none: {} };
+const KICKS = new Set(['atk', 'fk', 'pk', 'ck', 'ti', 'gk']);                              // modes in which the buttons kick the ball
 
 // the moment the finger really touched, not the moment we got round to it
 const when = (e) => { const n = performance.now(); return e.timeStamp > 0 && e.timeStamp <= n && n - e.timeStamp < 1000 ? e.timeStamp : n; };
@@ -154,7 +155,7 @@ export class Pad {
     }
   }
 
-  // mode: 'atk' | 'def' | 'ko' (we may kick off) | 'fk' free kick | 'pk' penalty | 'pkd' keeper at a penalty | 'ck' corner | 'ti' throw-in | 'none';  clear: the shot button is a clearance here
+  // mode: 'atk' | 'def' | 'ko' (we may kick off) | 'fk' free kick | 'pk' penalty | 'pkd' keeper at a penalty | 'ck' corner | 'ti' throw-in | 'gk' goal kick | 'none';  clear: the shot button is a clearance here
   setMode(mode, clear) {
     if (this.mode === mode && this.clear === clear) return;
     if (this.mode !== mode && this.ch) this.ch = null;                  // possession changed: whatever was being charged is off
@@ -187,6 +188,6 @@ export class Pad {
     for (const h of this.held.values()) { if (h.k === 'bS' && now - h.t0 > HOLD_MS) spr = true; if (h.k === 'b2' && this.mode === 'def') { if (h.dir === 'd') gk = true; else prs = true; } }
     if (!spr && this.ch && now < this.sprOff) spr = true;               // moving the thumb from sprint to a kick does not slam the brakes on
     const acts = this.acts; this.acts = [];
-    return { mx, mz, spr, prs, gk, chg: !!this.ch, sh: !!this.ch && this.ch.name === 'b3' && !this.clear && this.mode !== 'ck', acts };
+    return { mx, mz, spr, prs, gk, chg: !!this.ch, sh: !!this.ch && this.ch.name === 'b3' && !this.clear && this.mode !== 'ck' && this.mode !== 'gk', acts };
   }
 }

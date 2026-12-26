@@ -1,6 +1,6 @@
 // The computer opponent of the practice match. It plays with the same buttons as a person; the levels differ in how it thinks.
 //  0 easy: slow to react, stands off, hardly tackles, shoots plainly · 1 normal · 2 hard: looks for the best pass, dribbles round people, times tackles
-import { L, Wd, K } from './sim.js?v=27';
+import { L, Wd, K } from './sim.js?v=28';
 
 const hyp = Math.hypot;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -21,6 +21,7 @@ export function botInput(S, t, m) {
     if (s.team !== t || --m.wait > 0 || s.run >= 0) return;
     const r = rand(m);
     if (s.type === 'ck') { inp.mz = [-1, 0, 1][(r * 3) | 0]; inp.acts.push(rand(m) < 0.12 ? 'B1' : rand(m) < 0.25 ? 'B3r:20' : 'B3:20'); }
+    else if (s.type === 'gk') { inp.mx = d0; inp.mz = (rand(m) - 0.5) * 1.6; inp.acts.push(r < 0.5 ? 'B1:20' : 'B3:20'); }
     else if (s.type === 'ti') { inp.mx = inp.mz = 0; if (r < 0.4) inp.mx = d0; inp.acts.push('B1:' + ((rand(m) * 50) | 0)); }
     else if (s.type === 'pk') inp.acts.push(r < 0.7 ? 'B3:30' : r < 0.85 ? 'B3d:20' : 'B3r:20');
     else if (s.shot && s.d < 30 * K && r < 0.75) { inp.mz = r < 0.37 ? 1 : -1; inp.acts.push(r < 0.5 ? 'B3d:30' : 'B3:35'); }

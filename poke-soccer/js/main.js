@@ -1,19 +1,21 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=18';
-import { initHowto } from './howto.js?v=18';
-import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=18';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=18';
-import { PLAY_GROUP } from './skills.js?v=18';
-import * as sim from './sim.js?v=18';
-import { makeBot, botInput } from './bot.js?v=18';
-import { View } from './render.js?v=18';
-import { Pad } from './input.js?v=18';
-import { Net } from './net.js?v=18';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=19';
+import * as snd from './sound.js?v=19';
+import { initHowto } from './howto.js?v=19';
+import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=19';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=19';
+import { PLAY_GROUP } from './skills.js?v=19';
+import * as sim from './sim.js?v=19';
+import { makeBot, botInput } from './bot.js?v=19';
+import { View } from './render.js?v=19';
+import { Pad } from './input.js?v=19';
+import { Net } from './net.js?v=19';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
 const FAST = QS.get('fast') === '1';                 // tests: skip everything before the kick-off
 const TMS = 1000 / 60, DELAY = 3;                    // guest draws the others 3 ticks (50 ms) behind the newest state
 const show = (id) => { $('#stage').classList.toggle('hidden', !['home', 'matching', 'game'].includes(id)); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('hidden', s.id !== id); };
+const $$ = (q) => [...document.querySelectorAll(q)];
 const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
 
 let view = null, pad = null, net = null, G = null, raf = 0, gameRot = false, myTeam = null, wake = null, searchT = 0;
@@ -201,7 +203,33 @@ async function startMatch(role, teams, seed, lv = 1) {
   $('#game').appendChild($('#skip')); view.ready(); show('game'); fitGame();
 }
 
+// what the match sounds and feels like
+const POW = { shoot: 0.75, power: 1, finesse: 0.6, chip: 0.5, clear: 0.8, cross: 0.55, lob: 0.55, through: 0.35, pass: 0.25 };
+function hear(e) {
+  const k = e[0], my = G.my, id = k === 'k' ? e[3] : e[1], pan = id >= 0 && id < 22 && Number.isInteger(id) ? ((G.vs.px[id] / sim.L) * 2 - 1) * (G.vs.flip ? -0.6 : 0.6) : 0, mine = ((id / 11) | 0) === my, me = id === G.vs.ctrl;
+  if (k === 'k') { const p = POW[e[1]] || 0.3; snd.kick(p, pan); if (['shoot', 'power', 'finesse', 'chip'].includes(e[1])) { snd.swell(0.5, 0.7); if (mine) snd.shake(e[1] === 'power' ? 35 : 22); } else if (mine) snd.shake(10); }
+  else if (k === 't') { snd.tackle(pan); if (me || mine) snd.shake(mine ? 25 : [20, 30, 20]); }
+  else if (k === 'b') { snd.tackle(pan); snd.groan(); }
+  else if (k === 'v') { snd.catchBall(pan); snd.groan(); if (mine) snd.shake(30); }
+  else if (k === 'i') { snd.catchBall(pan); if (mine) snd.shake(18); }
+  else if (k === 'm' && DB.moves[e[2]]) { const t = DB.types[DB.moves[e[2]].t]; snd.move(t ? t.en : 'normal', pan); if (mine) snd.shake(28); }
+  else if (k === 'f') { snd.whistle('foul'); snd.swell(0.35, 0.8); snd.shake([40, 40, 40]); }
+  else if (k === 'o') snd.whistle('foul');
+  else if (k === 'g') { snd.net(); snd.roar(); snd.shake(e[1] === my ? [90, 60, 90, 60, 260] : [180]); }
+  else if (k === 'h') snd.whistle('half');
+  else if (k === 'e') { snd.whistle('end'); snd.swell(0.7, 2); }
+}
+// every frame: the crowd follows the ball, the ball is heard when it lands, the referee starts the match
+function listen() {
+  const vs = G.vs, q = G.ear || (G.ear = { y: 0, vy: 0, ph: -1 }), vy = vs.by - q.y;
+  if (q.vy < -0.05 && vy > 0.01 && vs.by < 0.8 && vs.owner < 0) snd.bounce(Math.min(0.25, -q.vy), 0);
+  if (G.phase === 0 && G.cd < 0 && q.cd >= 0) snd.whistle('start');
+  q.cd = G.cd; q.y = vs.by; q.vy = vy; q.ph = G.phase;
+  snd.crowdTick(Math.abs(vs.bx / sim.L * 2 - 1), G.phase === 1);
+}
+
 function onEvent(e) {
+  if (!(G && G.intro)) hear(e);
   if (view && !(G && G.intro)) view.event(e);
   if (e[0] === 'm' && Number.isInteger(e[1]) && e[1] >= 0 && e[1] < 22 && DB.moves[e[2]]) { // a skill goes off: its move is named over his head for a moment
     const L3 = G.mv, k = L3.findIndex((q) => q.id === e[1]); const q = k >= 0 ? L3[k] : L3.reduce((a, c) => (c.t < a.t ? c : a)); q.id = e[1]; q.t = performance.now(); q.m = DB.moves[e[2]];
@@ -314,6 +342,27 @@ const flag = (id, cls, on) => { const k = id + cls; if (H[k] !== on) { H[k] = on
 const put = (id, p, dx = '-50%', dy = '-100%') => { const el = $(id), on = !!p; if (H[id + 'v'] !== on) { H[id + 'v'] = on; el.style.visibility = on ? 'visible' : 'hidden'; } if (p) el.style.transform = `translate(${p.x}px,${p.y}px) translate(${dx},${dy})`; };
 function resetHud() { H = {}; for (const id of ['#goal', '#lower', '#bigno', '#pause', '#board', '#call', '#rlabel']) $(id).classList.add('hidden'); $('#game').classList.add('pre'); $('#gauge').classList.remove('on'); text('#clock', '00:00'); text('#sc0', '0'); text('#sc1', '0'); }
 
+// the name under a player, with his playstyle in the colour of the move
+function nameTag(id, i) {
+  if (H[id] === i) return; H[id] = i; const el = $(id), k = DB.byId.get(G.teams[(i / 11) | 0].m[i % 11]).sk;
+  el.firstElementChild.textContent = G.names[(i / 11) | 0][i % 11]; el.lastElementChild.textContent = k ? k.p : ''; el.lastElementChild.style.background = k ? typeColor(k.t) : 'none';
+}
+// The button that sets off the move of the player under the thumb: [mode, button, direction ('' = just press)]
+const SPOT = {
+  ld: [['atk', 'b3', ''], ['fk', 'b3', '']], pw: [['atk', 'b3', 'r'], ['fk', 'b3', 'r']], fi: [['atk', 'b3', 'd'], ['fk', 'b3', 'd']], ch: [['atk', 'b3', 'u'], ['fk', 'b3', 'u']], db: [['fk', 'b3', ''], ['pk', 'b3', '']], ac: [['air', 'b3', '']], hd: [['air', 'b3', '']],
+  tk: [['atk', 'b1', ''], ['fk', 'b1', '']], pi: [['atk', 'b1', 'l'], ['fk', 'b1', 'l']], in: [['atk', 'b2', ''], ['fk', 'b2', '']], lb: [['atk', 'b2', 'u'], ['fk', 'b1', 'u']], wh: [['wide', 'b1', 'u']],
+  ra: [['atk', 'bS', '']], tr: [['atk', 'bS', 'u']], qs: [['atk', 'bS', ''], ['def', 'bS', '']], an: [['def', 'bS', '']], br: [['def', 'bS', 'l']], sl: [['def', 'b3', '']],
+};
+function hint(mode, me) {
+  const vs = G.vs, k = me >= 0 && ((me / 11) | 0) === G.my ? DB.byId.get(G.teams[G.my].m[me % 11]).sk : null; let hit = null;
+  if (k && SPOT[k.c]) {
+    const gx = G.my === 0 ? sim.L : 0, deep = Math.abs(gx - vs.px[me]) / sim.K, side = Math.abs(vs.pz[me] - sim.Wd / 2) / sim.K, own = deep > 52.5;
+    hit = SPOT[k.c].find(([m, b]) => (m === 'air' ? mode === 'atk' && vs.owner < 0 && vs.by > 0.6 && !own : m === 'wide' ? mode === 'atk' && deep < 34 && side > 13 : m === mode && !(b === 'b3' && m === 'atk' && own) && !(b === 'b3' && m === 'fk' && G.set !== 1)));
+  }
+  const key = hit ? k.m + hit[1] + hit[2] : ''; if (H.hint === key) return; H.hint = key;
+  for (const b of ['b1', 'b2', 'b3', 'bS']) { const el = $('#' + b), q = !!hit && hit[1] === b; el.classList.toggle('sk1', q); const c = el.querySelector('.mvc'); c.className = 'mvc' + (q ? ' at' + (hit[2] || 'c') : ''); if (q) { el.style.setProperty('--s', typeColor(k.t)); c.textContent = k.n; } }
+}
+
 function hud(now) {
   const vs = G.vs, my = G.my, gs = Math.floor(Math.max(0, sim.MATCH_SECONDS - G.time) * (5400 / sim.MATCH_SECONDS));
   text('#clock', String(Math.floor(gs / 60)).padStart(2, '0') + ':' + String(gs % 60).padStart(2, '0'));
@@ -344,9 +393,9 @@ function hud(now) {
   const ga = pad.gauge(now); if (ga && ga.live) G.kicker = me; const gf = ga && G.kicker >= 0 && inPlay ? view.footOf(G.kicker) : null;
   flag('#gauge', 'on', !!gf);
   if (gf) { put('#gauge', gf, '-50%', '0'); const st = $('#gauge').firstChild.style; st.clipPath = `inset(0 ${(100 - ga.v * 100).toFixed(1)}% 0 0)`; st.background = ga.v < 0.2 ? '#4fe02a' : ga.v < 0.52 ? '#b4f02a' : ga.v < 0.66 ? '#f2e01f' : ga.v < 0.8 ? '#f6a51c' : ga.v < 0.92 ? '#ff6a1c' : '#ff2f24'; }
-  if (fm) { text('#tagname', G.names[(me / 11) | 0][me % 11]); if (gf && G.kicker === me) fm.y += view.h * 0.026; }
-  if (fo) text('#opname', G.names[(vs.opc / 11) | 0][vs.opc % 11]);
-  put('#tagname', fm, '-50%', '0'); put('#opname', fo, '-50%', '0');
+  if (fm) { nameTag('#tagname', me); if (gf && G.kicker === me) fm.y += view.h * 0.026; }
+  if (fo) nameTag('#opname', vs.opc);
+  put('#tagname', fm, '-50%', '0'); const near = fm && fo && Math.abs(fm.x - fo.x) < view.h * 0.16 && Math.abs(fm.y - fo.y) < view.h * 0.085; put('#opname', near ? view.headOf(vs.opc) : fo, '-50%', near ? '-100%' : '0');   // the two names never cover each other
   if (vs.owner >= 0) G.lastTeam = (vs.owner / 11) | 0;
   // what the buttons do right now
   const mineX = my === 1 ? sim.L - vs.bx : vs.bx;
@@ -363,6 +412,7 @@ function hud(now) {
   if (mode === 'def' && G.prs && vs.owner >= 0 && ((vs.owner / 11) | 0) !== my) {
     let bd = 1e9; for (let i = 1; i < 11; i++) { const q = my * 11 + i, d = Math.hypot(vs.px[q] - vs.px[vs.owner], vs.pz[q] - vs.pz[vs.owner]); if (q !== vs.ctrl && (vs.pf[q] & 7) === 0 && d < bd) { bd = d; vs.press = q; } }
   }
+  hint(mode, me);
   drawMini();
 }
 
@@ -375,7 +425,7 @@ function frame(now) {
   const r = pad.read(); G.prs = r.prs;
   G.vs.aim = r;
   if (G.S) hostFrame(dt, r); else guestFrame(now, dt, r);
-  const again = record(now);
+  const again = record(now); listen();
   hud(now);
   view.draw(again || G.vs, dt, now);
   if (G.phase === 4 && !G.over) { if (!G.endAt) G.endAt = now + 2200; else if (now > G.endAt) finish(''); }
@@ -407,7 +457,7 @@ function record(now) {
 
 function finish(why) {
   if (!G || G.over) return;
-  G.over = true; G.skip(); $('#pause').classList.add('hidden');
+  G.over = true; G.skip(); snd.crowdStop(); $('#pause').classList.add('hidden');
   const a = G.score[G.my], b = G.score[1 - G.my], res = a > b ? 'w' : a < b ? 'l' : 'd';
   text('#r0', a); text('#r1', b);
   text('#rtext', why || (res === 'w' ? '승리' : res === 'l' ? '패배' : '무승부'));
@@ -421,7 +471,7 @@ function finish(why) {
   show('result');
 }
 
-function leave() {
+function leave() { snd.crowdStop();
   cancelAnimationFrame(raf); clearInterval(searchT);
   if (G) G.skip();
   if (net) { const n = net; net = null; if (G && !G.over) n.send(['bye']); n.on.closed = () => {}; setTimeout(() => n.close(), G && !G.over ? 150 : 0); }
@@ -444,6 +494,10 @@ async function boot() {
   lvl.querySelectorAll('button').forEach((b, i) => { b.onclick = () => { lvl.classList.add('hidden'); start(true, i); }; });
   $('#home').addEventListener('pointerdown', (e) => { if (!e.target.closest('#levels, #solo')) lvl.classList.add('hidden'); });
   $('#mcancel').onclick = leave; $('#again').onclick = leave; $('#quit').onclick = leave;
+  // sound and vibration
+  const lab = () => { $$('.sndb').forEach((b) => { b.textContent = snd.soundOn() ? '소리 켬' : '소리 끔'; b.classList.toggle('off', !snd.soundOn()); }); $$('.bzb').forEach((b) => { b.textContent = snd.buzzOn() ? '진동 켬' : '진동 끔'; b.classList.toggle('off', !snd.buzzOn()); b.classList.toggle('hidden', !snd.canBuzz()); }); };
+  $$('.sndb').forEach((b) => { b.onclick = () => { snd.setSound(!snd.soundOn()); lab(); }; }); $$('.bzb').forEach((b) => { b.onclick = () => { snd.setBuzz(!snd.buzzOn()); lab(); }; }); lab();
+  addEventListener('pointerdown', () => snd.wakeSound(), true); addEventListener('pointerup', () => snd.wakeSound(), true); addEventListener('click', (e) => { if (e.target.closest('button')) snd.tap(); }, true);
   $('#menu').onclick = () => $('#pause').classList.remove('hidden'); $('#resume').onclick = () => $('#pause').classList.add('hidden');
   $('#skip').onclick = () => { if (G && G.replay) { if (!G.rSkip) { G.rSkip = true; pad.acts.push('K'); } return; } if (!G || !G.intro || G.skipMe) return; G.skipMe = true; if (net) net.send(['skip']); trySkip(); };
   home();

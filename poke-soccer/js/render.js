@@ -1,7 +1,7 @@
 // Broadcast-style 3D pitch with upright 2D Pokémon (three.js).
 import * as THREE from '../vendor/three.module.min.js';
-import { img } from './data.js?v=7';
-import { L, Wd, K, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD } from './sim.js?v=7';
+import { img } from './data.js?v=8';
+import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD } from './sim.js?v=8';
 
 const BLUE = 0x2a6cf0, RED = 0xe63a33, YEL = 0xffe640;
 const BALL_R = 0.36;   // drawn larger than a real ball so it reads on a phone
@@ -327,7 +327,7 @@ export class View {
     this.scene.add(this.ball);
     this.ballSh = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20), new THREE.MeshBasicMaterial({ color: 0x001000, transparent: true, opacity: 0.4, depthWrite: false }));
     this.ballSh.rotation.x = -Math.PI / 2; this.ballSh.position.y = 0.035; this.ballSh.renderOrder = 2; this.scene.add(this.ballSh);
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.98, 1.22, 40), new THREE.MeshBasicMaterial({ color: YEL, transparent: true, opacity: 0.96, depthWrite: false }));
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(RING - 0.28, RING, 44), new THREE.MeshBasicMaterial({ color: YEL, transparent: true, opacity: 0.96, depthWrite: false }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.05; this.ring.renderOrder = 3; this.scene.add(this.ring);
   }
 
@@ -347,8 +347,10 @@ export class View {
       const g = new THREE.Group();
       const sh = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false }));
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.renderOrder = 1; g.add(sh);
-      const rg = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.8, 28), new THREE.MeshBasicMaterial({ color: t === myTeam ? BLUE : RED, transparent: true, opacity: 0.92, depthWrite: false }));
+      const rg = new THREE.Mesh(new THREE.RingGeometry(RING - 0.28, RING, 40), new THREE.MeshBasicMaterial({ color: t === myTeam ? BLUE : RED, transparent: true, opacity: 0.95, depthWrite: false }));   // drawn at the real tackle size
       rg.rotation.x = -Math.PI / 2; rg.position.y = 0.04; rg.renderOrder = 2; g.add(rg);
+      const fl = new THREE.Mesh(new THREE.CircleGeometry(RING - 0.28, 32), new THREE.MeshBasicMaterial({ color: t === myTeam ? BLUE : RED, transparent: true, opacity: 0.3, depthWrite: false }));
+      fl.position.z = -0.005; fl.renderOrder = 2; rg.add(fl);
       const h = Math.min(4.4, Math.max(2.1, 1.7 + 1.0 * Math.sqrt(mon.ht || 1)));   // drawn larger than life so they read on a phone
       let tx = [], w = h * 0.8, crop = null;
       if (sp) {
@@ -361,7 +363,7 @@ export class View {
       const s = new THREE.Sprite(mat);
       s.center.set(0.5, 0); s.scale.set(w, h, 1); g.add(s);
       this.scene.add(g);
-      this.players.push({ g, s, mat, tx, crop, h, right: null, frame: 0, ft: Math.random() * 0.3 });
+      this.players.push({ g, rg, fl, s, mat, tx, crop, h, right: null, frame: 0, ft: Math.random() * 0.3 });
     }
   }
 
@@ -393,6 +395,7 @@ export class View {
     for (let i = 0; i < P.length; i++) {
       const p = P[i], f = vs.pf[i], st = f & 7, x = this.vx(vs.px[i]), z = this.vz(vs.pz[i]);
       p.g.position.set(x, 0, -z);
+      p.rg.material.opacity = f & 256 ? 0.2 : 0.95; p.fl.visible = !(f & 256);
       let right = (f & 8) !== 0; if (this.mirror) right = !right;
       this.setFlip(p, right);
       const moving = (f & 16) !== 0;
@@ -419,7 +422,7 @@ export class View {
     this.ballSh.position.set(bx + vs.by * 0.25, 0.035, -bz); this.ballSh.scale.setScalar(Math.max(0.45, 1 - vs.by * 0.12));
     // marker under the player I control
     const me = vs.ctrl;
-    if (me >= 0 && P[me]) { this.ring.visible = true; this.ring.position.set(P[me].g.position.x, 0.05, P[me].g.position.z); } else this.ring.visible = false;
+    if (me >= 0 && P[me]) { this.ring.visible = true; this.ring.material.opacity = vs.pf[me] & 256 ? 0.35 : 0.96; this.ring.position.set(P[me].g.position.x, 0.05, P[me].g.position.z); } else this.ring.visible = false;
 
     // camera: high behind the near touchline, looking down at the ball and following it along and across the pitch
     const k = 1 - Math.exp(-dt * 4.2), half = CAM_D * this.tanH;

@@ -1,11 +1,11 @@
-import { loadData, DB, monLite } from './data.js?v=7';
-import { initLineup } from './lineup.js?v=7';
-import { FORMATION_NAMES } from './formations.js?v=7';
-import * as sim from './sim.js?v=7';
-import { makeBot, botInput } from './bot.js?v=7';
-import { View } from './render.js?v=7';
-import { Pad } from './input.js?v=7';
-import { Net } from './net.js?v=7';
+import { loadData, DB, monLite } from './data.js?v=8';
+import { initLineup } from './lineup.js?v=8';
+import { FORMATION_NAMES } from './formations.js?v=8';
+import * as sim from './sim.js?v=8';
+import { makeBot, botInput } from './bot.js?v=8';
+import { View } from './render.js?v=8';
+import { Pad } from './input.js?v=8';
+import { Net } from './net.js?v=8';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -82,7 +82,7 @@ async function startMatch(role, teams, seed) {
     names: lite.map((t) => t.mons.map((m) => m.n)), speeds: lite.flatMap((t) => t.mons.map((m) => sim.speedsOf(m.s))),
     acc: 0, last: performance.now(), snaps: [], offs: [], gin: { mx: 0, mz: 0, spr: false }, evq: [], sendAt: 0, lastIn: '',
     pred: { id: -1, x: 0, z: 0, vx: 0, vz: 0, fx: 1, fz: 0 },
-    vs: { bx: sim.L / 2, by: 0, bz: sim.Wd / 2, owner: -1, ctrl: -1, fx: 0, px: new Float32Array(22), pz: new Float32Array(22), pf: new Uint8Array(22) },
+    vs: { bx: sim.L / 2, by: 0, bz: sim.Wd / 2, owner: -1, ctrl: -1, fx: 0, px: new Float32Array(22), pz: new Float32Array(22), pf: new Uint16Array(22) },
     time: sim.MATCH_SECONDS, phase: 0, score: [0, 0], lastTeam: my, over: false, endAt: 0, bannerAt: 0, ready: false, lastNet: performance.now() + 4000,
   };
   if (!view) { view = new View($('#cv'), DB.types); pad = new Pad(() => gameRot); addEventListener('resize', fitGame); }
@@ -105,7 +105,7 @@ function fromSim() {
   for (let i = 0; i < 22; i++) {
     const p = S.players[i], sp = Math.hypot(p.vx, p.vz);
     vs.px[i] = p.x; vs.pz[i] = p.z;
-    vs.pf[i] = p.st | (p.fx > 0 ? 8 : 0) | (sp > 1 ? 16 : 0) | (p.sprint ? 32 : 0) | (p.skT > 0 || p.fkT > 0 ? 64 : 0) | (p.kT > 0 ? 128 : 0);
+    vs.pf[i] = sim.flagsOf(S, p);
   }
   G.time = S.time; G.phase = sim.PHASES.indexOf(S.phase); G.score[0] = S.score[0]; G.score[1] = S.score[1];
 }
@@ -113,12 +113,12 @@ function fromSim() {
 function hostFrame(dt, r) {
   const S = G.S;
   G.acc += dt;
+  for (const act of r.acts) S.inp[G.my].acts.push(act);      // fast screens draw more often than the match is calculated: presses wait here for the next step
   let n = 0;
   while (G.acc >= sim.DT && n < 6) {
     G.acc -= sim.DT; n++;
     const a = S.inp[G.my];
     a.mx = r.mx; a.mz = r.mz; a.spr = r.spr;
-    if (n === 1) for (const act of r.acts) a.acts.push(act);
     if (G.bot) botInput(S, 1, G.bot);
     else { const g = G.gin, o = S.inp[1]; o.mx = g.mx; o.mz = g.mz; o.spr = g.spr; }
     sim.step(S);

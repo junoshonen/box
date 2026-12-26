@@ -3,7 +3,7 @@
 // Pass: swipe up = cross.  Through: swipe up = lobbed through.  Shoot: up chip, right power, down finesse, left fake.
 // Pass / through / shoot charge a gauge while held; the kick goes on release with that strength ("B3:72" = shoot at 72%).
 const $ = (s) => document.querySelector(s);
-const TAP_MS = 200, HOLD_MS = 130, CHARGE_MS = 850, SWIPE_MIN = 0.3;   // a full gauge takes CHARGE_MS; a flicked variant is never weaker than SWIPE_MIN
+const TAP_MS = 200, HOLD_MS = 130, GRACE_MS = 200, CHARGE_MS = 750;   // up to GRACE_MS is a plain tap or flick (normal strength, 0); then the gauge fills over CHARGE_MS
 
 export class Pad {
   constructor(isRot) {
@@ -70,8 +70,8 @@ export class Pad {
   }
 
   // how full the gauge is (0..1) while a kick button is held in attack, otherwise -1
-  gauge(now) { return this.ch && this.attack ? Math.min(1, (now - this.ch.t0) / CHARGE_MS) : -1; }
-  power(t0, variant) { const p = Math.min(1, (performance.now() - t0) / CHARGE_MS); return Math.round((variant ? Math.max(p, SWIPE_MIN) : p) * 100); }
+  gauge(now) { const h = this.ch && this.attack ? now - this.ch.t0 - GRACE_MS : -1; return h < 0 ? -1 : Math.min(1, h / CHARGE_MS); }
+  power(t0) { return Math.round(Math.min(1, Math.max(0, (performance.now() - t0 - GRACE_MS) / CHARGE_MS)) * 100); }
 
   bindSwipe(el, name, dirs) {
     let id = null, x0 = 0, y0 = 0, t0 = 0, fired = false;
@@ -92,7 +92,7 @@ export class Pad {
       let v = '';
       if (Math.hypot(dx, dy) > th) v = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy < 0 ? 'u' : 'd');
       if (!dirs.includes(v)) v = '';
-      this.acts.push(name + v + ':' + this.power(t0, v !== ''));
+      this.acts.push(name + v + ':' + this.power(t0));
     };
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, up);
   }
@@ -110,7 +110,7 @@ export class Pad {
     if (map[c]) { // held like the buttons: the kick goes when the key comes up
       const a = map[c], name = a.slice(0, 2);
       if (down && !e.repeat) { if (!this.attack) { this.acts.push(a); this.kch = null; } else { this.kch = { c, t0: performance.now() }; this.ch = { name, t0: this.kch.t0 }; } }
-      else if (!down && this.kch && this.kch.c === c) { this.acts.push(a + ':' + this.power(this.kch.t0, a.length > 2)); this.kch = null; if (this.ch && this.ch.name === name) this.ch = null; }
+      else if (!down && this.kch && this.kch.c === c) { this.acts.push(a + ':' + this.power(this.kch.t0)); this.kch = null; if (this.ch && this.ch.name === name) this.ch = null; }
       e.preventDefault(); return;
     }
     if (down) this.keys.add(c); else this.keys.delete(c);

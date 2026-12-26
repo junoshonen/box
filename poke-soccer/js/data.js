@@ -1,6 +1,6 @@
 // Pokémon data comes straight from the PokeStudy site (same origin on GitHub Pages),
 // so anything updated there shows up here without copying.
-import { SKILL, PLAY } from './skills.js?v=23';
+import { SKILL, PLAY } from './skills.js?v=24';
 export const POKESTUDY = (new URLSearchParams(location.search).get('ps')) || '/PokeStudy/content/mon/';
 
 export const DB = { mons: [], byId: new Map(), types: {}, chart: {}, moves: {} };

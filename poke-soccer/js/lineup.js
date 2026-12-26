@@ -1,7 +1,7 @@
 // Team building: pick a formation, tap a slot, search a Pokémon, drop it in.
 // Every Pokémon brings its own skill (a move tied to a playstyle), shown with it.
-import { DB, img, typeName, typeColor } from './data.js?v=23';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=23';
+import { DB, img, typeName, typeColor } from './data.js?v=24';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=24';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'pokesoccer.lineup.v1';
@@ -95,14 +95,20 @@ function openPicker(i) {
 }
 function closePicker() { $('#picker').classList.add('hidden'); $('#q').blur(); }
 
-export function initLineup(startCb) {
-  onStart = startCb;
+// what is stored on this device (again after a login has brought another team)
+export function readLineup() {
+  state = { f: '4-4-2', m: Array(11).fill(null) };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && FORMATIONS[s.f] && Array.isArray(s.m) && s.m.length === 11) {
       state = { f: s.f, m: s.m.map((id) => (DB.byId.has(id) ? id : null)) };
     }
   } catch (e) { /* first visit */ }
+  renderForms(); renderPitch();
+}
+
+export function initLineup(startCb) {
+  onStart = startCb; readLineup();
   // ?team=143,9,3,...&f=4-3-3 fills the lineup from the address (handy for testing and for sharing a team)
   const qs = new URLSearchParams(location.search), team = (qs.get('team') || '').split(',').map(Number).filter((id) => DB.byId.has(id));
   if (team.length === 11) { state = { f: FORMATIONS[qs.get('f')] ? qs.get('f') : state.f, m: team }; save(); }

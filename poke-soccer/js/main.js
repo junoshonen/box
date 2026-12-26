@@ -1,15 +1,16 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=23';
-import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=23';
-import * as snd from './sound.js?v=23';
-import { initHowto } from './howto.js?v=23';
-import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=23';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=23';
-import { PLAY_GROUP } from './skills.js?v=23';
-import * as sim from './sim.js?v=23';
-import { makeBot, botInput } from './bot.js?v=23';
-import { View } from './render.js?v=23';
-import { Pad } from './input.js?v=23';
-import { Net, newCode } from './net.js?v=23';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=24';
+import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=24';
+import * as snd from './sound.js?v=24';
+import { initHowto } from './howto.js?v=24';
+import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=24';
+import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=24';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=24';
+import { PLAY_GROUP } from './skills.js?v=24';
+import * as sim from './sim.js?v=24';
+import { makeBot, botInput } from './bot.js?v=24';
+import { View } from './render.js?v=24';
+import { Pad } from './input.js?v=24';
+import { Net, newCode } from './net.js?v=24';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -21,7 +22,9 @@ const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem(k));
 
 let view = null, pad = null, net = null, G = null, raf = 0, gameRot = false, myTeam = null, wake = null, searchT = 0;
 
+const typing = () => { const e = document.activeElement; return !!e && (e.id === 'nick' || e.id === 'tname') && matchMedia('(pointer: coarse)').matches; };
 function fitGame() {
+  if (typing()) return;                                                 // the on-screen keyboard must not squeeze everything
   const w = innerWidth, h = innerHeight;
   gameRot = h > w && !matchMedia('(pointer: fine)').matches;             // a phone held upright gets the picture turned; a computer window does not
   $('#app').classList.toggle('rot', gameRot);
@@ -77,6 +80,22 @@ function lobbyFrame(now) {
   view.lobby(lob.kind, lob.ace, now, dt);
 }
 
+// ------------------------------------------------------------------ account
+let sayT = 0;
+function say(t) { clearTimeout(sayT); $('#say').textContent = t; if (t) sayT = setTimeout(() => { $('#say').textContent = ''; }, 5000); }
+function askName() {
+  const n = store.get('pokesoccer.name', ''); $('#tname').value = n === '트레이너' ? '' : n; $('#tok').disabled = !$('#tname').value.trim(); $('#namebox').classList.remove('hidden');
+  if (matchMedia('(pointer: fine)').matches) $('#tname').focus();
+}
+function initLogin() {
+  const home0 = () => !G && !net && !$('#home').classList.contains('hidden');
+  $('#acct').onclick = async () => { const b = $('#acct'); if (b.disabled) return; b.disabled = true; say(''); const e = await (signedIn() ? logout() : login()); b.disabled = false; if (e) say(e); };
+  $('#tname').addEventListener('input', () => { $('#tok').disabled = !$('#tname').value.trim(); });
+  $('#nform').addEventListener('submit', (e) => { e.preventDefault(); if (!$('#tname').value.trim()) return; store.set('pokesoccer.name', cleanName($('#tname').value)); $('#tname').blur(); $('#namebox').classList.add('hidden'); fitGame(); home(); });
+  $('#tname').addEventListener('blur', () => setTimeout(fitGame, 300));
+  initAccount({ idle: home0, name: askName, changed: () => { if (!home0()) return; readLineup(); home(); } });
+}
+
 // ------------------------------------------------------------------ first screen
 function home() {
   const l = getLineup(), rec = store.get('pokesoccer.record', { w: 0, d: 0, l: 0, last: [] });
@@ -85,6 +104,7 @@ function home() {
   $('#hrec').innerHTML = `<div><b>${rec.w | 0}</b>승</div><div><b>${rec.d | 0}</b>무</div><div><b>${rec.l | 0}</b>패</div>`;
   $('#hlast').innerHTML = (Array.isArray(rec.last) ? rec.last : []).slice(-5).map((x) => (x === 'w' ? '<i class="w">승</i>' : x === 'l' ? '<i class="l">패</i>' : '<i>무</i>')).join('');
   const rk = getRank(); $('#hrank').textContent = rk.n ? `${tier(rk.r)} ${rk.r}` : ''; for (const id of ['#levels', '#plays', '#room', '#cup']) $(id).classList.add('hidden');
+  $('#acct').textContent = signedIn() ? '로그아웃' : '구글 로그인'; saveSoon();
   show('home'); lobby('home');
 }
 const editTeam = () => { lob.kind = ''; show('lineup'); drawLineup(); };
@@ -536,7 +556,7 @@ function finish(why) {
     const rows = [['슛(유효)', [0, 1].map((t) => v(0, t)), [0, 1].map((t) => `${v(0, t)}(${v(1, t)})`)], ['볼 점유율', [0, 1].map((t) => pc(v(2, t), P)), null, '%'], ['패스 성공률', [0, 1].map((t) => pc(v(4, t), v(3, t))), null, '%'], ['태클 성공', [0, 1].map((t) => v(5, t))], ['패스 차단', [0, 1].map((t) => v(6, t))], ['선방', [0, 1].map((t) => v(7, t))], ['파울', [0, 1].map((t) => v(8, t))], ['경고 / 퇴장', [0, 1].map((t) => v(9, t) + v(10, t)), [0, 1].map((t) => `${v(9, t)} / ${v(10, t)}`)], ['오프사이드', [0, 1].map((t) => v(11, t))]];
     el.innerHTML = rows.map(([n, x, s, u]) => { const mx = Math.max(1, x[0], x[1]), f = (t) => (s ? s[t] : x[t] + (u || '')); return `<div><i style="--w:${Math.round(100 * x[m] / mx)}%"></i><b>${f(m)}</b><span>${n}</span><b>${f(1 - m)}</b><i style="--w:${Math.round(100 * x[1 - m] / mx)}%"></i></div>`; }).join('');
   }
-  show('result');
+  show('result'); saveSoon();
 }
 
 function leave() { snd.crowdStop();
@@ -556,7 +576,8 @@ async function boot() {
   pad = new Pad(() => gameRot); try { view = new View($('#cv'), DB); } catch (e) { view = null; }       // no 3D right now: the first screens still work
   fitGame();
   initLineup(home);
-  $('#nick').addEventListener('change', () => { const n = cleanName($('#nick').value); store.set('pokesoccer.name', n); $('#nick').value = n; });
+  $('#nick').addEventListener('change', () => { const n = cleanName($('#nick').value); store.set('pokesoccer.name', n); $('#nick').value = n; saveSoon(); });
+  initLogin(); $('#nick').addEventListener('blur', () => setTimeout(fitGame, 300));
   initHowto();
   $('#toteam').onclick = editTeam; initRoom(); const ply = $('#plays'); $('#play').onclick = () => { if (FAST) { start(false); return; } if (!isFull()) { editTeam(); return; } lvl.classList.add('hidden'); ply.classList.toggle('hidden'); }; $('#pranked').onclick = () => { ply.classList.add('hidden'); start(false); }; $('#pfriend').onclick = () => { ply.classList.add('hidden'); openRoomScreen(); }; const lvl = $('#levels'); // practice: pick a level first
   $('#solo').onclick = () => { if (FAST) { start(true, Number(QS.get('lv') || 1)); return; } if (!isFull()) { editTeam(); return; } lvl.classList.toggle('hidden'); };

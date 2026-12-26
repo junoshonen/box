@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1020">
 <title>포켓몬 축구</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=23">
+<link rel="stylesheet" href="css/style.css?v=24">
 </head>
 <body>
 <div id="app">
@@ -16,7 +16,7 @@
   <section id="home" class="screen land">
     <div class="htop">
       <input id="nick" class="nick" maxlength="8" autocomplete="off" spellcheck="false" aria-label="이름">
-      <div class="hset"><button class="sndb"></button><button class="bzb"></button></div>
+      <div class="hset"><button id="acct" class="acct">구글 로그인</button><button class="sndb"></button><button class="bzb"></button><span id="say" class="say"></span></div>
       <div class="hright"><div id="hrank" class="hrank"></div><div id="hrec" class="hrec"></div><div id="hlast" class="hlast"></div></div>
     </div>
     <div class="hbtns"><button id="toteam" class="wh"><b>팀 편성</b><span id="hform"></span></button><div class="solobox"><div id="levels" class="levels hidden"><button class="wh">쉬움</button><button class="wh">보통</button><button class="wh">어려움</button><button id="pcup" class="wh cupb">토너먼트</button></div><button id="solo" class="wh">연습 경기</button></div><button id="tohow" class="wh">조작법</button><div class="solobox playbox"><div id="plays" class="levels hidden"><button id="pranked" class="wh">랭크 대전</button><button id="pfriend" class="wh">친구와 하기</button></div><button id="play" class="ye">경기 찾기</button></div></div>
@@ -28,6 +28,7 @@
       <div class="httop"><b class="cttl">친구와 하기</b><span id="rmsg"></span><button id="rclose" class="xbtn" aria-label="닫기">✕</button></div>
       <div class="rbody"><div class="rside"><button id="rmake" class="ye">방 만들기</button><b id="rcode" class="rcode"></b></div><div class="rside"><span>코드 입력</span><div id="rtyped" class="rtyped"></div><div id="rkeys" class="rkeys"></div></div></div>
     </div>
+    <div id="namebox" class="howto namebox hidden"><form id="nform"><b class="cttl">트레이너명</b><div><input id="tname" class="nick" maxlength="8" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="트레이너명"><button id="tok" type="submit" class="ye">확인</button></div></form></div>
     <div id="howto" class="howto hidden">
       <div class="httop"><div id="httabs" class="forms"></div><button id="htclose" class="xbtn" aria-label="닫기">✕</button></div>
       <div id="htcards" class="htcards"></div>
@@ -119,6 +120,6 @@
 
 </div>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=23"></script>
+<script type="module" src="js/main.js?v=24"></script>
 </body>
 </html>

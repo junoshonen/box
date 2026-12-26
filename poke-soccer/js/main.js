@@ -1,11 +1,11 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=11';
-import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=11';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=11';
-import * as sim from './sim.js?v=11';
-import { makeBot, botInput } from './bot.js?v=11';
-import { View } from './render.js?v=11';
-import { Pad } from './input.js?v=11';
-import { Net } from './net.js?v=11';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=12';
+import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=12';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=12';
+import * as sim from './sim.js?v=12';
+import { makeBot, botInput } from './bot.js?v=12';
+import { View } from './render.js?v=12';
+import { Pad } from './input.js?v=12';
+import { Net } from './net.js?v=12';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -175,6 +175,7 @@ async function startMatch(role, teams, seed) {
     intro: true, skipped: false, skipMe: false, skipOp: false, wake: null, scene: null, mode: '',
     skip() { this.skipped = true; if (this.wake) this.wake(); },
   };
+  if (!view) view = new View($('#cv'), DB.types);
   pad.reset(); fitGame();
   for (const [k, t] of [[0, teams[my]], [1, teams[1 - my]]]) { const a = img(aceOf(t)); for (const p of ['s', 'l', 'r']) { $(`#${p}i${k}`).src = a; $(`#${p}n${k}`).textContent = t.n; } }
   $('#myform').textContent = teams[my].f;
@@ -420,7 +421,8 @@ async function boot() {
   fitGame(); addEventListener('resize', fitGame);
   try { await loadData(); } catch (e) { show('lineup'); $('#lpitch').textContent = '포켓몬 자료를 불러오지 못했습니다'; return; }
   sim.setTypeChart(DB.chart);
-  view = new View($('#cv'), DB.types); pad = new Pad(() => gameRot); fitGame();
+  pad = new Pad(() => gameRot); try { view = new View($('#cv'), DB.types); } catch (e) { view = null; }       // no 3D right now: the first screens still work
+  fitGame();
   initLineup(home);
   $('#nick').addEventListener('change', () => { const n = cleanName($('#nick').value); store.set('pokesoccer.name', n); $('#nick').value = n; });
   $('#toteam').onclick = editTeam; $('#play').onclick = () => start(false); $('#solo').onclick = () => start(true);

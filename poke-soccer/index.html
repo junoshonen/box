@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1020">
 <title>포켓몬 축구</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=15">
+<link rel="stylesheet" href="css/style.css?v=16">
 </head>
 <body>
 <div id="app">
@@ -18,7 +18,12 @@
       <input id="nick" class="nick" maxlength="8" autocomplete="off" spellcheck="false" aria-label="이름">
       <div class="hright"><div id="hrec" class="hrec"></div><div id="hlast" class="hlast"></div></div>
     </div>
-    <div class="hbtns"><button id="toteam" class="wh"><b>팀 편성</b><span id="hform"></span></button><button id="solo" class="wh">연습 경기</button><button id="play" class="ye">경기 찾기</button></div>
+    <div class="hbtns"><button id="toteam" class="wh"><b>팀 편성</b><span id="hform"></span></button><button id="solo" class="wh">연습 경기</button><button id="tohow" class="wh">조작법</button><button id="play" class="ye">경기 찾기</button></div>
+    <div id="howto" class="howto hidden">
+      <div class="httop"><div id="httabs" class="forms"></div><button id="htclose" class="xbtn" aria-label="닫기">✕</button></div>
+      <div id="htcards" class="htcards"></div>
+      <div id="httips" class="httips"></div>
+    </div>
   </section>
 
   <!-- 팀 짜기 -->
@@ -104,6 +109,6 @@
 
 </div>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=15"></script>
+<script type="module" src="js/main.js?v=16"></script>
 </body>
 </html>

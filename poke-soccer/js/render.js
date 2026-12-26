@@ -1,8 +1,8 @@
 // Broadcast-style 3D pitch with upright 2D Pokémon (three.js).
 import * as THREE from '../vendor/three.module.min.js';
-import { styleOf } from './movefx.js?v=15';
-import { img } from './data.js?v=15';
-import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=15';
+import { styleOf } from './movefx.js?v=16';
+import { img } from './data.js?v=16';
+import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=16';
 
 const BLUE = 0x2a6cf0, RED = 0xe63a33, YEL = 0xffe640;
 const BALL_R = 0.36;   // drawn larger than a real ball so it reads on a phone

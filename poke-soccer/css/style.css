@@ -216,3 +216,17 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .pl { font-weight: 700; font-size: calc(var(--u) * 2.5); line-height: 1.45; color: #dfe6f6; white-space: nowrap; }
 .slot .ring { width: calc(var(--u) * 11); height: calc(var(--u) * 11); } .slot .nm { margin-top: calc(var(--u) * -1.4); z-index: 1; line-height: 1.35; } .slot .sk { font-size: calc(var(--u) * 2.4); line-height: 1.35; margin-top: calc(var(--u) * .25); z-index: 1; }
 .mv { position: absolute; left: 0; top: 0; visibility: hidden; font-weight: 900; font-size: calc(var(--u) * 4.4); line-height: 1.4; padding: 0 calc(var(--u) * 1.8); border-radius: calc(var(--u) * .8); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); white-space: nowrap; }
+
+/* controls */
+.howto { position: absolute; inset: 0; z-index: 5; word-break: keep-all; background: #080c15; display: flex; flex-direction: column; gap: calc(var(--u) * 2.4); padding: calc(var(--u) * 4) var(--sr) calc(var(--u) * 4) var(--sl); } .howto.hidden { display: none; }
+.httop { display: flex; justify-content: space-between; align-items: center; } .httop .forms { flex: 1; } .httop .form { font-size: calc(var(--u) * 4); }
+.htcards { container-type: size; flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 2.4); }
+.htcard { min-width: 0; background: #121824; border-radius: calc(var(--u) * 1.6); display: flex; flex-direction: column; padding: calc(var(--u) * 1.6); }
+.htpad { --v: min(var(--u), calc(100cqw / 205)); flex: 1; min-height: 0; position: relative; }
+.htbtn { position: absolute; left: 50%; top: 50%; width: calc(var(--v) * 15); height: calc(var(--v) * 15); transform: translate(-50%, -50%); border-radius: 50%; border: calc(var(--v) * .5) solid var(--c); background: #26341e; display: grid; place-items: center; text-align: center; white-space: pre-line; font-weight: 700; font-size: calc(var(--v) * 3.4); line-height: 1.12; } .htbtn.big { width: calc(var(--v) * 17); height: calc(var(--v) * 17); }
+.htpad span { position: absolute; white-space: pre-line; text-align: center; font-weight: 700; font-size: max(10.5px, calc(var(--v) * 3.4)); line-height: 1.2; }
+.htu { left: 0; right: 0; bottom: calc(50% + var(--v) * 12.6); } .htd { left: 0; right: 0; top: calc(50% + var(--v) * 12.6); } .htl { right: calc(50% + var(--v) * 12.4); top: 50%; transform: translateY(-50%); } .htr { left: calc(50% + var(--v) * 12.4); top: 50%; transform: translateY(-50%); }
+.htpad i { position: absolute; left: 50%; top: 50%; width: calc(var(--v) * 3.6); height: calc(var(--v) * 1.8); margin: calc(var(--v) * -.9) 0 0 calc(var(--v) * -1.8); background: var(--c); clip-path: polygon(50% 0, 100% 100%, 0 100%); --q: calc(var(--v) * 10.6); }
+.hau { transform: translateY(calc(var(--q) * -1)); } .had { transform: translateY(var(--q)) rotate(180deg); } .hal { transform: translateX(calc(var(--q) * -1)) rotate(-90deg); } .har { transform: translateX(var(--q)) rotate(90deg); }
+.htlist { display: grid; gap: calc(var(--u) * .8); min-height: calc(var(--u) * 15); align-content: end; } .htlist div { display: grid; grid-template-columns: calc(var(--u) * 7.8) 1fr; gap: calc(var(--u) * 1.4); align-items: baseline; font-size: calc(var(--u) * 3.4); line-height: 1.25; } .htlist b { color: var(--c); font-weight: 800; } .htlist span { font-weight: 600; }
+.httips { display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--u) * 1) calc(var(--u) * 4); font-size: calc(var(--u) * 3.5); font-weight: 600; color: #ccd4e2; }

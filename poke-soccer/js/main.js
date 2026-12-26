@@ -1,11 +1,12 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=15';
-import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=15';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=15';
-import * as sim from './sim.js?v=15';
-import { makeBot, botInput } from './bot.js?v=15';
-import { View } from './render.js?v=15';
-import { Pad } from './input.js?v=15';
-import { Net } from './net.js?v=15';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=16';
+import { initHowto } from './howto.js?v=16';
+import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=16';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=16';
+import * as sim from './sim.js?v=16';
+import { makeBot, botInput } from './bot.js?v=16';
+import { View } from './render.js?v=16';
+import { Pad } from './input.js?v=16';
+import { Net } from './net.js?v=16';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -428,6 +429,7 @@ async function boot() {
   fitGame();
   initLineup(home);
   $('#nick').addEventListener('change', () => { const n = cleanName($('#nick').value); store.set('pokesoccer.name', n); $('#nick').value = n; });
+  initHowto();
   $('#toteam').onclick = editTeam; $('#play').onclick = () => start(false); $('#solo').onclick = () => start(true);
   $('#mcancel').onclick = leave; $('#again').onclick = leave; $('#quit').onclick = leave;
   $('#menu').onclick = () => $('#pause').classList.remove('hidden'); $('#resume').onclick = () => $('#pause').classList.add('hidden');

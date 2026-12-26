@@ -1,17 +1,17 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=30';
-import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=30';
-import { initUpdate } from './update.js?v=30';
-import * as snd from './sound.js?v=30';
-import { initHowto } from './howto.js?v=30';
-import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=30';
-import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=30';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=30';
-import { PLAY_GROUP } from './skills.js?v=30';
-import * as sim from './sim.js?v=30';
-import { makeBot, botInput } from './bot.js?v=30';
-import { View } from './render.js?v=30';
-import { Pad } from './input.js?v=30';
-import { Net, newCode } from './net.js?v=30';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=31';
+import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=31';
+import { initUpdate } from './update.js?v=31';
+import * as snd from './sound.js?v=31';
+import { initHowto } from './howto.js?v=31';
+import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=31';
+import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=31';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=31';
+import { PLAY_GROUP } from './skills.js?v=31';
+import * as sim from './sim.js?v=31';
+import { makeBot, botInput } from './bot.js?v=31';
+import { View } from './render.js?v=31';
+import { Pad } from './input.js?v=31';
+import { Net, newCode } from './net.js?v=31';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -332,6 +332,7 @@ function hostFrame(dt, r) {
     G.acc -= sim.DT; n++;
     const a = S.inp[G.my], f = (G.my === 1) !== (S.side === 1) ? -1 : 1;      // after half time the picture is turned round, and the stick with it
     a.mx = r.mx * f; a.mz = r.mz * f; a.spr = r.spr; a.prs = r.prs; a.chg = r.chg; a.sh = r.sh; a.gk = r.gk;
+    S.hum[G.my] = true; S.hum[1 - G.my] = !G.bot;
     if (G.bot) botInput(S, 1, G.bot);
     else { const g = G.gin, o = S.inp[1]; o.mx = g.mx; o.mz = g.mz; o.spr = g.spr; o.prs = g.prs; o.chg = g.chg; o.sh = g.sh; o.gk = !!g.gk; }
     sim.step(S);
@@ -481,7 +482,7 @@ function hud(now) {
   if (vs.owner >= 0) G.lastTeam = (vs.owner / 11) | 0;
   // what the buttons do right now
   const mineX = my === 1 ? sim.L - vs.bx : vs.bx;
-  let mode = 'none'; if (G.phase === 0) { if (G.cd === -1 - my) mode = 'ko'; } else if (G.phase === 1) mode = G.lastTeam === my ? 'atk' : 'def';
+  let mode = 'none'; if (G.phase === 0) { if (G.cd === -1 - my) mode = 'ko'; } else if (G.phase === 1) mode = vs.owner === my * 11 && (vs.pf[vs.owner] & 7) === sim.HOLD ? 'gk' : G.lastTeam === my ? 'atk' : 'def';
   else if (G.phase === 7 || G.phase === 8) { G.lastTeam = G.setTeam; mode = G.phase === 8 ? (G.setTeam === my ? 'pk' : 'pkd') : G.setTeam === my ? (G.set === 4 ? 'ck' : G.set === 5 ? 'ti' : G.set === 6 ? 'gk' : 'fk') : 'none'; }
   pad.setMode(mode, mode === 'fk' ? G.set !== 1 : mode === 'atk' && mineX < sim.L / 2);
   // free kicks in range and penalties: a closer camera, and a mark in the goal where the stick is pointing

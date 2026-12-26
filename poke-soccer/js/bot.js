@@ -1,11 +1,11 @@
 // The computer opponent of the practice match. It plays with the same buttons as a person; the levels differ in how it thinks.
 //  0 easy: slow to react, stands off, hardly tackles, shoots plainly · 1 normal · 2 hard: looks for the best pass, dribbles round people, times tackles
-import { L, Wd, K } from './sim.js?v=30';
+import { L, Wd, K } from './sim.js?v=31';
 
 const hyp = Math.hypot;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-export function makeBot(seed = 7, level = 1) { return { r: seed >>> 0, cool: 30, level, lag: 0, mx: 0, mz: 0, spr: false }; }
+export function makeBot(seed = 7, level = 1) { return { r: seed >>> 0, cool: 30, level, lag: 0, near: 0, mx: 0, mz: 0, spr: false }; }
 function rand(m) { m.r = (Math.imul(m.r, 1664525) + 1013904223) >>> 0; return m.r / 4294967296; }
 
 export function botInput(S, t, m) {
@@ -29,6 +29,11 @@ export function botInput(S, t, m) {
     return;
   }
   m.cool--;
+  if (b.owner >= 0 && S.players[b.owner].team !== t && S.players[b.owner].st === 3) { // their keeper has it in his hands: get out of his way
+    const h = S.players[S.ctrl[t]], far = Math.abs(h.x - (t === 0 ? L : 0)) > 30 * K; inp.mx = far ? 0 : -(t === 0 ? 1 : -1); inp.mz = 0; inp.spr = inp.prs = false; return;
+  }
+  // a person needs a moment to see that the ball is within reach before he goes for it, and so does the computer
+  { const c = b.owner >= 0 ? S.players[b.owner] : null, h = S.players[S.ctrl[t]]; if (c && c.team !== t && hyp(c.x - h.x, c.z - h.z) < 3) m.near++; else m.near = 0; }
   if (m.level === 2) { hard(S, t, m); return; }
   const easy = m.level === 0;
   if (!easy && b.fl && b.fl.air && b.fl.to === me.id && b.fl.team === t && m.cool <= 0 && hyp(gx - b.fl.tp.x, Wd / 2 - b.fl.tp.z) < 20 * K) { inp.acts.push('B3:15'); m.cool = 40; }      // hit it first time
@@ -60,7 +65,7 @@ export function botInput(S, t, m) {
     mx = dx / d; mz = dz / d; spr = d > 3.5;
     prs = Math.abs(own.x - ogx) < 55 * K;
     const dOwn = hyp(own.x - me.x, own.z - me.z);
-    if (m.cool <= 0 && me.cdT <= 0 && dOwn < 2.3) { act = rand(m) < 0.18 ? 'D3' : 'S'; m.cool = 28; }
+    if (m.cool <= 0 && me.cdT <= 0 && m.near > (easy ? 40 : 14) && dOwn < 2.3) { act = rand(m) < 0.18 ? 'D3' : 'S'; m.cool = 28; }
     else if (m.cool <= 0 && dOwn > 14 * K && rand(m) < 0.05) { act = 'D1'; m.cool = 40; }
   }
   if (easy) { // a beginner: decides three times a second, seldom sprints, leaves the tackling to chance
@@ -131,7 +136,7 @@ function hard(S, t, m) {
     if (d > 3.2 || !goalSide) inp.spr = true;                            // sprint without the stick runs him down by itself
     else { const dx = own.x + (ogx - own.x) * 0.02 - me.x, dz = own.z - me.z, n = hyp(dx, dz) || 1; inp.mx = dx / n; inp.mz = dz / n; }
     if (m.cool <= 0) {
-      if (d < 3.0 && me.cdT <= 0 && own.imT <= 0 && own.st !== 3) { const has = (c) => me.sks.some((k) => k.c === c), inB = Math.abs(own.x - ogx) < 17 * K && Math.abs(own.z - cz) < 21 * K; inp.acts.push(has('sl') && !inB ? 'D3' : has('br') && !inB ? 'Sl' : 'S'); m.cool = 14 + rand(m) * 14; }
+      if (d < 3.0 && me.cdT <= 0 && m.near > 9 && own.imT <= 0 && own.st !== 3) { const has = (c) => me.sks.some((k) => k.c === c), inB = Math.abs(own.x - ogx) < 17 * K && Math.abs(own.z - cz) < 21 * K; inp.acts.push(has('sl') && !inB ? 'D3' : has('br') && !inB ? 'Sl' : 'S'); m.cool = 14 + rand(m) * 14; }
       else if (d > 9 * K || (!goalSide && d > 4 * K)) { inp.acts.push('D1'); m.cool = 35; }
     }
     return;

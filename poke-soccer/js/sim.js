@@ -1,6 +1,6 @@
 // Match simulation. Pure logic (no DOM): the host runs it, and tests run it headless.
 // Team 0 attacks toward +x (its goal is at x=0), team 1 attacks toward -x.
-import { FORMATIONS } from './formations.js?v=30';
+import { FORMATIONS } from './formations.js?v=31';
 
 // The pitch is K times a real one in every direction (goals and boxes too). Players, their speed and their reach are not scaled,
 // so K is how much room there is around each player.
@@ -79,7 +79,7 @@ function mkPlayer(id, team, i, slot, mon) {
     mid: mon.id, types: mon.t, sks: (mon.sks || []).map((k) => ({ c: k.c, m: k.m, t: k.t, e: -999 })), qsT: 0, qsC: 0, teC: 0, raF: false,
     jog: sp[0], spr: sp[1],
     sho: s[1], pas: s[3], dri: (s[5] + s[0]) / 2, tac: s[2], blk: s[4],
-    st: OK, stT: 0, cdT: 0, cdS: 0, skT: 0, fkT: 0, imT: 0, kT: 0, tkQ: 0, goT: 0, ovT: 0, dkT: 0, rz: null, sv: null, ht: clamp(mon.ht || 1, 0.2, 4), bigT: 0, ctT: 0, wk: null, slHit: false, bhx: dir(team), bhz: 0, yc: 0, red: false,
+    st: OK, stT: 0, cdT: 0, cdS: 0, skT: 0, fkT: 0, imT: 0, kT: 0, tkQ: 0, goT: 0, ovT: 0, dkT: 0, chT: 0, rz: null, sv: null, ht: clamp(mon.ht || 1, 0.2, 4), bigT: 0, ctT: 0, wk: null, slHit: false, bhx: dir(team), bhz: 0, yc: 0, red: false,
     tx: 0, tz: 0, run: false, sprint: false, ph: id * 1.7, dph: 0,
   };
 }
@@ -91,7 +91,8 @@ export function createMatch(teams, seed = 1) {
   const S = {
     tick: 0, time: MATCH_SECONDS, phase: 'kickoff', phaseT: 3, count: true, half: 1, score: [0, 0], rng: seed | 0,
     ball: { x: L / 2, y: 0, z: Wd / 2, vx: 0, vy: 0, vz: 0, owner: -1, lastTeam: 0, lastKicker: -1, kickT: 0, fl: null, off: null, free: 0 },
-    players: [], ctrl: [0, 11], inp: [blankInput(), blankInput()], buf: [null, null], ev: [], restart: null, kick: 0, set: null, skip: [false, false], shT: [0, 0], eat: [0, 0], adv: null, ck: null, ko: false, gg: false, runC: [60, 60],
+    players: [], ctrl: [0, 11], inp: [blankInput(), blankInput()], buf: [null, null], ev: [], restart: null, kick: 0, set: null, skip: [false, false], shT: [0, 0], eat: [0, 0], adv: null, ck: null, ko: false, gg: false, runC: [60, 60], hum: [false, false], had: 0,        // hum: a person plays this side. had: who had the ball last
+   
     side: 0,                                       // 1: ends have been changed. The match itself always runs with team 0 toward +x; whoever draws it turns the picture round
     stats: { shots: [0, 0], onT: [0, 0], pass: [0, 0], passOk: [0, 0], tk: [0, 0], tkWon: [0, 0], cross: [0, 0], crossOk: [0, 0], blocks: [0, 0], saves: [0, 0], ints: [0, 0], poss: [0, 0], foul: [0, 0], yel: [0, 0], red: [0, 0], offs: [0, 0], pk: [0, 0], fk: [0, 0], adv: 0, back: 0, sk: [0, 0], how: {}, how2: {} },
   };
@@ -142,6 +143,9 @@ function nearestOutfield(S, team, x, z, except) {
 }
 
 // ------------------------------------------------------------------ possession changes
+const GK_HOLD = 15;           // seconds a person has with the ball in the keeper's hands, the same as for a goal kick
+// Who is under the thumb without the ball is the person's own choice (the switch button). Only a ball in the air moves it by itself.
+const stays = (S, t) => S.hum[t] && S.players[S.ctrl[t]].st !== OUT && S.players[S.ctrl[t]].role !== 'GK';
 function control(S, p) {
   const b = S.ball;
   if (b.off && b.off.includes(p.id)) { offside(S, p); return; }
@@ -149,13 +153,16 @@ function control(S, p) {
   const air = airShot(S, p), recv = !!b.fl && b.fl.team === p.team && b.fl.k !== 'shot';
   if (b.fl && (b.fl.k === 'pass' || b.fl.k === 'through') && b.fl.team === p.team) S.stats.passOk[p.team]++;
   if (b.fl && (b.fl.k === 'cross' || b.fl.k === 'lob') && b.fl.team === p.team) S.stats.crossOk[p.team]++;
-  b.owner = p.id; b.fl = null; b.y = 0; b.vy = 0; b.lastTeam = p.team; b.lastKicker = -1;
+  b.owner = p.id; b.fl = null; b.y = 0; b.vy = 0; b.lastTeam = S.had = p.team; b.lastKicker = -1;
   p.imT = 0.55; p.goT = 0; p.wk = null; p.lk = null; p.raF = false;
   if (recv && !air && has1(p, 'ft')) { // first touch: away from whoever is closest
     fire(S, p, 'ft'); p.imT = 1.1; p.qsT = 0.45; const o = nearestOpp(S, p);
     if (o.p && o.d < 3.4 && o.p.st === OK && rnd(S) < duelP(0.5, skMul(p, 'ft', o.p), p.dri, o.p.tac)) { o.p.st = DOWN; o.p.stT = 0.5; o.p.cdT = 0.9; }
   }
-  if (p.role === 'GK') { p.st = HOLD; p.stT = inBox(p.team, p.x, p.z) ? 0.9 : 0.15;      // outside his box he may not pick it up: he plays it straight away
+  if (p.role === 'GK') { // in his hands; outside his box he may not pick it up. A person plays it himself: from the hands, or on the ground like anybody else
+    const inb = inBox(p.team, p.x, p.z), hum = S.hum[p.team];
+    if (hum) { S.ctrl[p.team] = p.id; S.buf[p.team] = null; }
+    if (inb || !hum) { p.st = HOLD; p.stT = hum ? GK_HOLD : inb ? 0.9 : 0.15; }
     p.vx = p.vz = 0; }
   else {
     S.ctrl[p.team] = p.id;
@@ -170,7 +177,7 @@ function control(S, p) {
   // the other side follows with whoever is closest
   const o = 1 - p.team, cur = S.players[S.ctrl[o]];
   const near = nearestOutfield(S, o, p.x, p.z, -1);
-  if (cur.st === DOWN || hyp(cur.x - p.x, cur.z - p.z) > hyp(S.players[near].x - p.x, S.players[near].z - p.z) + 5) S.ctrl[o] = near;
+  if (!stays(S, o) && (cur.st === DOWN || cur.role === 'GK' || hyp(cur.x - p.x, cur.z - p.z) > hyp(S.players[near].x - p.x, S.players[near].z - p.z) + 5)) S.ctrl[o] = near;
 }
 
 // A ball that is met in the air with a shot asked for (pressed beforehand, or the button still held down) is hit first time: a header up
@@ -211,6 +218,7 @@ function setLoose(S, team, kicker) {
   for (let t = 0; t < 2; t++) {
     const cur = S.players[S.ctrl[t]];
     const near = nearestOutfield(S, t, b.x + b.vx * 0.4, b.z + b.vz * 0.4, -1);
+    if (stays(S, t) && S.had !== t && b.vy < 2.5) continue;
     if (cur.st !== OK || near !== cur.id) S.ctrl[t] = near;
   }
 }
@@ -238,10 +246,12 @@ function kickTo(S, p, tp, kind, to, vm = 1, code = '') {
   if (kind === 'pass' || kind === 'through') S.stats.pass[p.team]++;
   if (kind === 'cross' || kind === 'lob') S.stats.cross[p.team]++;
   S.ev.push(['k', kind, 0, p.id]);
+  S.had = p.team;
   if (to >= 0 && S.players[to].role !== 'GK') S.ctrl[p.team] = to;
+  else if (p.role === 'GK' && S.ctrl[p.team] === p.id) S.ctrl[p.team] = nearestOutfield(S, p.team, tp.x, tp.z, -1);
   // defenders: follow the ball to where it is going
   const o = 1 - p.team;
-  if (S.players[S.ctrl[o]].st !== OK || kind !== 'clear') {
+  if (lofted || !stays(S, o)) {
     const near = nearestOutfield(S, o, tp.x, tp.z, -1), cur = S.players[S.ctrl[o]];
     if (cur.st !== OK || hyp(cur.x - tp.x, cur.z - tp.z) > hyp(S.players[near].x - tp.x, S.players[near].z - tp.z) + 6) S.ctrl[o] = near;
   }
@@ -277,7 +287,7 @@ function pickTarget(S, p, kind, ax, az, pw, any) {
     // Up to about 24 degrees off is as good as meant (arrow keys only know eight directions); beyond that it falls off steeply.
     let s = -ang * 1.7 - Math.max(0, ang - 0.42) * 5.5 - Math.abs(d - ideal) / dw - (nearestOpp(S, t).d < 2.6 ? 0.22 : 0);
     if (t.role === 'GK') s -= kind === 'pass' ? 0.8 : 5;
-    if (kind === 'pass' || kind === 'through') s -= 1.15 * laneBlock(S, p, t);
+    if (kind === 'pass' || kind === 'through') s -= 1.5 * laneBlock(S, p, t);
     if (offp && offp.includes(t.id)) s -= 1.1;                          // he is offside right now
     if (kind !== 'pass' && t.goT > 0) s += 0.5;                       // someone is already on the run
     if (kind === 'through' || kind === 'lob') s += 0.3 * (d0 * dx) / d;
@@ -548,10 +558,11 @@ function doShot(S, p, sub, inp, pw = 0, sp = null) {
 function tackle(S, def, own, kind) {
   const b = S.ball;
   if (own.imT > 0 || own.st === HOLD) return;
-  let base = kind === 'slide' ? 0.42 : kind === 'lunge' ? 0.50 : kind === 'gk' ? 0.45 : def.id === S.ctrl[def.team] ? 0.64 : 0.76;   // carrier keeps it: brushing against somebody rarely costs the ball, a tackle asked for with the button is the real threat
+  let base = kind === 'slide' ? 0.42 : kind === 'lunge' ? 0.55 : kind === 'gk' ? 0.45 : def.id === S.ctrl[def.team] ? 0.64 : 0.76;   // carrier keeps it: brushing against somebody rarely costs the ball, a tackle asked for with the button is the real threat
   if (own.sprint) base -= 0.05;
   if (own.wk && own.wk.act === 'B3r') base -= 0.15;               // winding up a power shot
   if (kind === 'hard') base = 0.40 - (own.sprint ? 0.05 : 0);
+  if (own.wk && own.wk.act !== 'B3r' || charging(S, own)) base += 0.22;      // the ball is about to leave: harder to get to in time
   if (own.skT > 0) base = Math.max(base, 0.74); else if (own.fkT > 0) base = Math.max(base, 0.68);
   const bx = def.x - own.x, bz = def.z - own.z, dd = hyp(bx, bz) || 1;
   if ((bx * own.fx + bz * own.fz) / dd < -0.4) base += 0.08;       // from behind is harder
@@ -564,7 +575,7 @@ function tackle(S, def, own, kind) {
     def.st = DOWN; def.stT = kind === 'slide' ? 1.1 : kind === 'gk' || kind === 'hard' ? 0.9 : kind === 'auto' ? 0.35 : 0.55; def.cdT = kind === 'auto' ? 1.0 : 1.3; def.ctT = 0; if (has1(own, 'en')) { def.stT += 0.5; def.cdT += 0.5; } def.vx *= 0.3; def.vz *= 0.3;
     own.imT = 0.9;                 // beaten: the carrier gets a moment before the next challenge
     if (foulRoll(S, def, own, kind, (bx * own.fx + bz * own.fz) / dd < -0.4)) return;
-    if (def.id === S.ctrl[def.team]) { const n = nearestOutfield(S, def.team, own.x + own.vx * 0.4, own.z + own.vz * 0.4, def.id); if (n >= 0) S.ctrl[def.team] = n; }   // hand over to a team-mate who can still help
+    if (def.id === S.ctrl[def.team] && !stays(S, def.team)) { const n = nearestOutfield(S, def.team, own.x + own.vx * 0.4, own.z + own.vz * 0.4, def.id); if (n >= 0) S.ctrl[def.team] = n; }   // hand over to a team-mate who can still help
     return;
   }
   S.stats.tkWon[def.team]++;
@@ -586,6 +597,10 @@ function standTackle(S, p, own, kind) {
   tackle(S, p, own, kind);
 }
 
+// A kick is being charged. Good for a moment only: nobody can stand there with the button held and be left alone.
+const CHARGE_SAFE = 0.8;
+const charging = (S, p) => p.id === S.ctrl[p.team] && !!S.inp[p.team].chg && p.chT < CHARGE_SAFE;
+
 function autoTackles(S) {
   const b = S.ball;
   if (b.owner < 0) return;
@@ -599,11 +614,16 @@ function autoTackles(S) {
       continue;
     }
     if (q.st !== OK || q.cdT > 0 || own.imT > 0) continue;
-    // One rule for everybody: when the two rings on the ground touch and stay touching for a moment, a standing tackle goes in by itself.
-    // (A tackle asked for with the button goes in at once and reaches a step further.)
+    // Standing next to somebody takes nothing off him. A tackle goes in when it is asked for with the button (at once, and a step further), or
+    // after a while when the defender is right at the ball, on the side where it can be reached. Nobody but a tackler asked for by hand
+    // disturbs a kick that is being charged or is already on its way.
     const asked = q.tkQ > 0, d = hyp(q.x - own.x, q.z - own.z);
-    if (d >= RING * 2) q.ctT = 0; else if (!asked && q.role !== 'GK') { q.ctT += 1 / 60; if (q.ctT < (q.id === S.ctrl[q.team] ? 0.16 : 0.30)) continue; }
-    if (!asked && own.wk && own.wk.act !== 'B3r') continue;             // the ball is already leaving his foot
+    if (!asked) {
+      const db = hyp(q.x - b.x, q.z - b.z), at = q.role === 'GK' ? db < 1.5 : d < RING * 2 && db < 1.45 && db < d;
+      if (!at) { q.ctT = Math.max(0, q.ctT - 1 / 60); continue; }
+      if (own.wk || own.skT > 0 || charging(S, own)) continue;
+      q.ctT += 1 / 60; if (q.ctT < (q.role === 'GK' ? 0.12 : q.id === S.ctrl[q.team] ? 0.35 : 0.6)) continue;
+    }
     if (d < (asked ? LUNGE : RING * 2)) { q.tkQ = 0; standTackle(S, q, own, q.role === 'GK' ? 'gk' : asked ? 'lunge' : 'auto'); }
   }
 }
@@ -623,7 +643,9 @@ function handleAct(S, t, raw) {
   const p = S.players[S.ctrl[t]], b = S.ball, inp = S.inp[t], has = b.owner === p.id;
   if (ATK.has(act)) {
     if (act[1] === '3' && S.eat[t] > 0) { S.eat[t] = 0; return; }           // this press has already been hit first time
-    if (has && p.st === OK) {
+    const held = p.st === HOLD && S.hum[t];
+    if (held && p.stT > GK_HOLD - 0.4) return;                                // a press that was still meant for defending
+    if (has && (p.st === OK || held)) {
       if (act[1] === '3' && (t === 0 ? p.x : L - p.x) < L / 2) act = 'BC';      // from our own half the shot button clears it
       if (!p.wk) { p.wk = { act, pw, mx: inp.mx, mz: inp.mz, t: WINDUP[act] }; p.kT = Math.max(p.kT, WINDUP[act]); }
     } else if (b.owner < 0 || S.players[b.owner].team === t) S.buf[t] = { act: raw, ttl: b.fl && b.fl.team === t && b.fl.to >= 0 ? 2.6 : 0.9, mx: inp.mx, mz: inp.mz };   // the ball is on its way: played first time when it arrives
@@ -801,6 +823,9 @@ function computeAI(S) {
         for (const p of D) { const u = uOf(t, p.tx), v = u + (li - u) * 0.6; p.tx = t === 0 ? v : L - v; p.tz += (own.z - p.tz) * 0.08; }
       }
     }
+    if (own && own.team !== t && own.st === HOLD) { // their keeper has it in his hands: nothing to win there, back off and wait for the ball
+      const gx = oppGoalX(t); for (let i = 1; i < 11; i++) { const p = P[t * 11 + i]; if (Math.abs(p.tx - gx) < 24 * K) p.tx = gx - d0 * 24 * K; if (Math.abs(p.x - gx) < 24 * K) p.run = true; }
+    } else
     // someone always goes to the ball / presses the carrier
     if (!own || own.team !== t) {
       let cid = -1;
@@ -1003,7 +1028,10 @@ function movePlayers(S, dt) {
   const b = S.ball, P = S.players;
   for (const p of P) {
     if (p.st === OUT) continue;
-    if (p.st === DOWN || p.st === HOLD || p.st === DIVE) { p.vx *= 0.82; p.vz *= 0.82; p.sprint = false; }
+    if (p.st === DOWN || p.st === HOLD || p.st === DIVE) {
+      p.vx *= 0.82; p.vz *= 0.82; p.sprint = false;
+      if (p.st === HOLD && S.hum[p.team]) { const i = S.inp[p.team], m = hyp(i.mx, i.mz); if (m > 0.3) { p.fx += (i.mx / m - p.fx) * 0.2; p.fz += (i.mz / m - p.fz) * 0.2; const n = hyp(p.fx, p.fz) || 1; p.fx /= n; p.fz /= n; } }
+    }
     else if (p.st === SLIDE) { p.vx *= 0.965; p.vz *= 0.965; p.sprint = false; }
     else {
       const has = b.owner === p.id;
@@ -1079,7 +1107,7 @@ function movePlayers(S, dt) {
 // ------------------------------------------------------------------ ball
 function reachOf(p) { return p.role === 'GK' ? 1.9 : 0.95; }
 
-function nearestToBall(S, maxY, filter) {
+function nearestToBall(S, maxY, filter, wide = 0) {
   const b = S.ball; let best = null, bd = 1e9;
   for (const p of S.players) {
     if (p.st !== OK && !(p.role === 'GK' && p.st === DIVE)) continue;
@@ -1087,7 +1115,7 @@ function nearestToBall(S, maxY, filter) {
     if (b.y > (p.role === 'GK' ? Math.max(maxY, 2.3) : maxY)) continue;
     if (filter && !filter(p)) continue;
     const d = hyp(p.x - b.x, p.z - b.z);
-    const reach = b.fl && b.fl.to === p.id ? 1.7 : reachOf(p);            // the intended receiver takes it in more easily
+    const reach = b.fl && b.fl.to === p.id ? 1.7 : Math.max(wide, reachOf(p));            // the intended receiver takes it in more easily
     if (d < reach && d < bd) { bd = d; best = p; }
   }
   return best;
@@ -1132,7 +1160,13 @@ function aerial(S) {
   else clearBall(S, def);
 }
 
-const CUT_ME = 1.9, CUT_AI = 1.1;
+const CUT_ME = 1.9, CUT_AI = 1.1, BODY = 0.65;
+// It hits somebody who could not bring it under control: it comes off him and lies there for whoever is first.
+function bounceOff(S, p) {
+  const b = S.ball, v = hyp(b.vx, b.vz), a = Math.atan2(b.vz, b.vx) + (rnd(S) < 0.5 ? -1 : 1) * (0.7 + rnd(S) * 1.1), n = Math.min(11, v * 0.4);
+  b.vx = Math.cos(a) * n; b.vz = Math.sin(a) * n; b.vy = Math.min(2.2, v * 0.08);
+  setLoose(S, p.team, p.id); S.ev.push(['b', p.id, 0]);
+}
 function groundContact(S) {
   const b = S.ball, fl = b.fl;
   const cut = (fl.k === 'pass' || fl.k === 'through') && !fl.bounced;
@@ -1145,9 +1179,9 @@ function groundContact(S) {
     if (dx * b.vx + dz * b.vz > 0 && d > 0.5) { fl.rolled[p.id] = 2; continue; }              // still on its way to him
     if (fl.rolled[p.id] !== 2 || d > reach) continue;                                            // never came by, or out of reach
     fl.rolled[p.id] = 1;
-    const kicker = S.players[fl.by], far = clamp((Math.max(d, mine && fl.need ? fl.need[p.id] || 0 : 0) - 0.8) / (mine ? 3.4 : reach - 0.8), 0, 1);
+    const body = d < (fl.t < 0.12 ? 0.3 : BODY), kicker = S.players[fl.by], far = clamp((Math.max(d, mine && fl.need ? fl.need[p.id] || 0 : 0) - 0.8) / (mine ? 3.4 : reach - 0.8), 0, 1);
     const base = (mine ? 0.32 + 0.36 * far : 0.68 + 0.12 * far) + (fl.hard ? 0.10 : 0) + (fl.t < 0.12 ? 0.22 : 0);       // the chance that the pass gets through
-    if (rnd(S) < duelP(base, (fl.sk ? skMul(kicker, fl.sk, p) : 1) / skMul(p, 'it', kicker), kicker.pas, p.blk)) { p.cdT = Math.max(p.cdT, 0.3); continue; }
+    if (rnd(S) < duelP(base, (fl.sk ? skMul(kicker, fl.sk, p) : 1) / skMul(p, 'it', kicker), kicker.pas, p.blk)) { if (body) { bounceOff(S, p); return; } p.cdT = Math.max(p.cdT, 0.3); continue; }
     S.stats.ints[p.team]++;
     S.ev.push(['i', p.id, 0]); fire(S, p, 'it');
     control(S, p);
@@ -1195,7 +1229,7 @@ function stepBall(S, dt) {
     const v = hyp(o.vx, o.vz), fast = o.bigT > 0 || o.sprint;
     o.dph += v * dt / (o.bigT > 0 ? 6 : fast ? 4.2 : 2.3); if (o.dph >= 1) o.dph -= Math.floor(o.dph);
     const f = o.dph < 0.3 ? Math.sin(o.dph / 0.3 * Math.PI / 2) : 1 - (o.dph - 0.3) / 0.7;
-    const off = o.st === HOLD ? 0.45 : 0.62 + (o.bigT > 0 ? 1.7 : fast ? 0.95 : 0.35) * f * Math.min(1, v / 4);
+    const off = o.st === HOLD ? 1.0 : 0.62 + (o.bigT > 0 ? 1.7 : fast ? 0.95 : 0.35) * f * Math.min(1, v / 4);
     const tk = Math.min(1, 16 * dt); o.bhx += (o.fx - o.bhx) * tk; o.bhz += (o.fz - o.bhz) * tk; const bn = hyp(o.bhx, o.bhz) || 1;
     b.x += (o.x + o.bhx / bn * off - b.x) * 0.55; b.z += (o.z + o.bhz / bn * off - b.z) * 0.55;
     b.y = o.st === HOLD && inBox(o.team, o.x, o.z) ? 1.0 : 0; b.vx = o.vx; b.vz = o.vz; b.vy = 0;
@@ -1236,12 +1270,14 @@ function stepBall(S, dt) {
     else if (fl.air) {
       const near = hyp(fl.tp.x - b.x, fl.tp.z - b.z) < 2.2 || (fl.tp.x - b.x) * b.vx + (fl.tp.z - b.z) * b.vz < 0;
       const drop = dropPoint(S);
-      if (!drop && b.y < 2.6 && b.vy < 0 && (fl.to < 0 || near || !fl.hard && nearestToBall(S, 2.2, (q) => q.team !== fl.team && hyp(q.x - b.x, q.z - b.z) < 0.8))) aerial(S);
+      let hit = null; if (fl.hard && b.y < 1.7 && fl.t > 0.12) hit = nearestToBall(S, 1.7, (q) => q.team !== fl.team && q.role !== 'GK' && q.id !== fl.to && hyp(q.x - b.x, q.z - b.z) < 0.7);
+      if (hit) { if (rnd(S) < 0.35) { S.stats.ints[hit.team]++; S.ev.push(['i', hit.id, 0]); control(S, hit); } else bounceOff(S, hit); }
+      else if (!drop && b.y < 2.6 && b.vy < 0 && (fl.to < 0 || near || !fl.hard && nearestToBall(S, 2.2, (q) => q.team !== fl.team && hyp(q.x - b.x, q.z - b.z) < 0.8))) aerial(S);
     }
     else groundContact(S);
     if (b.fl && b.fl.k !== 'shot' && b.owner < 0 && hyp(b.vx, b.vz) < 1.0 && b.y === 0) b.fl = null;
   } else {
-    const p = nearestToBall(S, 1.1, null);
+    const p = nearestToBall(S, 1.5, null, 1.4);
     if (p) control(S, p);
   }
 }
@@ -1580,6 +1616,7 @@ export function step(S) {
   }
   // timers
   for (const p of P) {
+    if (b.owner === p.id && S.inp[p.team].chg) p.chT += dt; else if (p.chT > 0) p.chT = Math.max(0, p.chT - dt);
     if (p.qsT > 0) p.qsT -= dt; if (p.qsC > 0) p.qsC -= dt; if (p.teC > 0) p.teC -= dt;
     if (p.cdT > 0) p.cdT -= dt; if (p.tkQ > 0) p.tkQ -= dt; if (p.goT > 0) p.goT -= dt; if (p.ovT > 0) p.ovT -= dt; if (p.dkT > 0) p.dkT -= dt; if (p.bigT > 0) p.bigT -= dt; if (p.cdS > 0) p.cdS -= dt; if (p.skT > 0) p.skT -= dt; if (p.fkT > 0) p.fkT -= dt; if (p.imT > 0) p.imT -= dt; if (p.kT > 0) p.kT -= dt;
     if (p.st !== OK && p.st !== OUT) {
@@ -1592,7 +1629,7 @@ export function step(S) {
     }
   }
   for (const p of P) if (p.wk) { const i = S.inp[p.team]; if (p.id === S.ctrl[p.team] && hyp(i.mx, i.mz) > 0.3) { p.wk.mx = i.mx; p.wk.mz = i.mz; }      // the aim can still change until the ball is struck
-    if (p.st !== OK || b.owner !== p.id) p.wk = null; else if ((p.wk.t -= dt) <= 0) { const w = p.wk; p.wk = null; strike(S, p, w); } }
+    if ((p.st !== OK && !(p.st === HOLD && S.hum[p.team])) || b.owner !== p.id) p.wk = null; else if ((p.wk.t -= dt) <= 0) { const w = p.wk; p.wk = null; strike(S, p, w); } }
   if (b.kickT > 0) b.kickT -= dt; if (b.free > 0) b.free -= dt;
   if (b.owner >= 0) S.stats.poss[P[b.owner].team]++;
 

@@ -1,5 +1,5 @@
 // A simple stand-in player. Used for testing (and for trying the game alone with ?bot=1).
-import { L, Wd, K } from './sim.js?v=8';
+import { L, Wd, K } from './sim.js?v=9';
 
 const hyp = Math.hypot;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -11,7 +11,8 @@ export function botInput(S, t, m) {
   const P = S.players, b = S.ball, me = P[S.ctrl[t]], inp = S.inp[t];
   const d0 = t === 0 ? 1 : -1, gx = t === 0 ? L : 0;
   const own = b.owner >= 0 ? P[b.owner] : null;
-  let mx = 0, mz = 0, spr = false, act = null;
+  let mx = 0, mz = 0, spr = false, prs = false, act = null;
+  if (S.phase === 'kickoff') { if (S.kick === t && S.phaseT < -0.5) inp.acts.push('B1'); return; }
   m.cool--;
   if (own && own.id === me.id) {
     const dxg = Math.abs(gx - me.x) / K, dz = (Wd / 2 - me.z) / K, dg = hyp(dxg, dz);   // distances as on a real pitch
@@ -30,7 +31,7 @@ export function botInput(S, t, m) {
       else if (nd < 2.7) {
         if (r < 0.3 && me.cdS <= 0) act = 'S';
         else if (r < 0.42 && me.cdS <= 0) act = 'B3l';
-        else { act = r < 0.8 ? 'B1' : (r < 0.93 ? 'B2' : 'B2u'); mx = d0; mz = (rand(m) - 0.5) * 1.6; }
+        else { act = r < 0.7 ? 'B1' : r < 0.8 ? 'B1l' : (r < 0.93 ? 'B2' : 'B2u'); mx = d0; mz = (rand(m) - 0.5) * 1.6; }
         m.cool = 16;
       } else if (r < 0.014) { act = r < 0.009 ? 'B1' : 'B2'; mx = d0; mz = (rand(m) - 0.5) * 1.4; m.cool = 22; }
     }
@@ -39,10 +40,11 @@ export function botInput(S, t, m) {
     let px = own.x + (ogx - own.x) * 0.04, pz = own.z + (Wd / 2 - own.z) * 0.04;
     const dx = px - me.x, dz = pz - me.z, d = hyp(dx, dz) || 1;
     mx = dx / d; mz = dz / d; spr = d > 3.5;
+    prs = Math.abs(own.x - ogx) < 55 * K;
     const dOwn = hyp(own.x - me.x, own.z - me.z);
-    if (m.cool <= 0 && me.cdT <= 0 && dOwn < 2.3) { act = rand(m) < 0.18 ? 'B3' : 'S'; m.cool = 28; }
-    else if (m.cool <= 0 && dOwn > 14 * K && rand(m) < 0.05) { act = 'B1'; m.cool = 40; }
+    if (m.cool <= 0 && me.cdT <= 0 && dOwn < 2.3) { act = rand(m) < 0.18 ? 'D3' : 'S'; m.cool = 28; }
+    else if (m.cool <= 0 && dOwn > 14 * K && rand(m) < 0.05) { act = 'D1'; m.cool = 40; }
   }
-  inp.mx = mx; inp.mz = mz; inp.spr = spr;
+  inp.mx = mx; inp.mz = mz; inp.spr = spr; inp.prs = prs;
   if (act) inp.acts.push(act);
 }

@@ -117,7 +117,7 @@ export class Net {
       let m; try { m = typeof d === 'string' ? JSON.parse(d) : JSON.parse(new TextDecoder().decode(d)); } catch (e) { return; }
       if (m[0] === 'busy') { this.conn = null; try { c.close(); } catch (e) { /* ignore */ } if (onBusy) onBusy(); return; }
       if (m[0] === 'p') { this.send(['q', m[1]]); return; }
-      if (m[0] === 'q') { const r = performance.now() - m[1]; this.rtt = this.rtt ? this.rtt * 0.8 + r * 0.2 : r; return; }
+      if (m[0] === 'q') { this.heard = performance.now(); const r = performance.now() - m[1]; this.rtt = this.rtt ? this.rtt * 0.8 + r * 0.2 : r; return; }
       this.on.data(m);
     });
     c.on('close', () => { if (this.conn === c) { this.conn = null; if (!this.dead) this.on.closed(); } });

@@ -1,7 +1,7 @@
 // Team building: pick a formation, tap a slot, search a Pokémon, drop it in.
 // A Pokémon with two types also gets a type for each action (shoot / pass / cross / dribble).
-import { DB, img, typeName, typeColor } from './data.js?v=8';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=8';
+import { DB, img, typeName, typeColor } from './data.js?v=9';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=9';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'pokesoccer.lineup.v1';
@@ -11,6 +11,8 @@ let state = { f: '4-4-2', m: Array(11).fill(null), a: Array.from({ length: 11 },
 let pickSlot = -1;
 let onStart = null;
 
+export const isFull = () => !state.m.some((x) => !x);
+export const drawLineup = () => renderPitch();
 export const getLineup = () => ({ f: state.f, m: state.m.slice(), a: state.a.map((x) => x.slice()) });
 
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private mode */ } }
@@ -53,7 +55,7 @@ function renderPitch() {
     el.onclick = () => { if (id && DB.byId.get(id).t.length > 1) openEditor(i); else openPicker(i); };
     pitch.appendChild(el);
   });
-  $('#qm').disabled = state.m.some((x) => !x);
+  $('#qm').disabled = false;
 }
 
 // ---------------------------------------------------------------- picker
@@ -141,6 +143,6 @@ export function initLineup(startCb) {
   $('#pclose').onclick = closePicker;
   $('#edok').onclick = () => $('#editor').classList.add('hidden');
   $('#edswap').onclick = () => openPicker(pickSlot);
-  $('#qm').onclick = () => { if (!state.m.some((x) => !x)) onStart(getLineup()); };
+  $('#qm').onclick = () => onStart();
   addEventListener('resize', renderPitch);
 }

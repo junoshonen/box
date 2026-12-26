@@ -1,7 +1,7 @@
 // Broadcast-style 3D pitch with upright 2D Pokémon (three.js).
 import * as THREE from '../vendor/three.module.min.js';
-import { img } from './data.js?v=8';
-import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD } from './sim.js?v=8';
+import { img } from './data.js?v=9';
+import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD } from './sim.js?v=9';
 
 const BLUE = 0x2a6cf0, RED = 0xe63a33, YEL = 0xffe640;
 const BALL_R = 0.36;   // drawn larger than a real ball so it reads on a phone
@@ -259,7 +259,7 @@ export class View {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0a0e1a);
     this.cam = new THREE.PerspectiveCamera(17, 2, 1, 900);
-    this.camX = L / 2; this.camZ = Wd / 2; this.snap = true; this.tanH = Math.tan(15.5 * Math.PI / 180);
+    this.camX = L / 2; this.camZ = Wd / 2; this.camD = CAM_D; this.snap = true; this.tanH = Math.tan(15.5 * Math.PI / 180);
     this.mirror = false;
     this.players = [];
     this.v3 = new THREE.Vector3();
@@ -328,6 +328,9 @@ export class View {
     this.ballSh = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20), new THREE.MeshBasicMaterial({ color: 0x001000, transparent: true, opacity: 0.4, depthWrite: false }));
     this.ballSh.rotation.x = -Math.PI / 2; this.ballSh.position.y = 0.035; this.ballSh.renderOrder = 2; this.scene.add(this.ballSh);
     this.ring = new THREE.Mesh(new THREE.RingGeometry(RING - 0.28, RING, 44), new THREE.MeshBasicMaterial({ color: YEL, transparent: true, opacity: 0.96, depthWrite: false }));
+    // little arrow on the grass showing where the stick points; green while sprinting
+    const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array([1.15, 0, 0, -0.55, 0, -0.62, -0.2, 0, 0, 1.15, 0, 0, -0.2, 0, 0, -0.55, 0, 0.62]), 3));
+    this.arrow = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, depthWrite: false })); this.arrow.renderOrder = 3; this.arrow.visible = false; this.scene.add(this.arrow);
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.05; this.ring.renderOrder = 3; this.scene.add(this.ring);
   }
 
@@ -402,7 +405,9 @@ export class View {
       let y = 0, rot = 0;
       if (moving && st === 0) { p.ft += dt * ((f & 32) ? 1.5 : 1); if (p.ft > 0.17) { p.ft = 0; p.frame ^= 1; if (p.tx.length > 1) p.mat.map = p.tx[p.frame]; } y = Math.abs(Math.sin(now * 0.012 + i)) * 0.14; }
       if (st === DOWN) rot = (right ? -1 : 1) * 1.25; else if (st === SLIDE) rot = (right ? -1 : 1) * 0.95; else if (st === DIVE) rot = (i % 2 ? 1 : -1) * 1.0; else if (f & 64) rot = Math.sin(now * 0.035) * 0.3;
+      else if (f & 128) { rot = (right ? 1 : -1) * 0.30; y += 0.12; }                       // swinging at the ball
       if (st === HOLD) y = 0.1;
+      if (vs.cele === i) { y = Math.abs(Math.sin(now * 0.011)) * 1.1; rot = Math.sin(now * 0.011) * 0.2; }
       p.s.position.y = y + (st === DOWN || st === SLIDE ? 0.25 : 0);
       p.mat.rotation = rot;
     }
@@ -423,17 +428,49 @@ export class View {
     // marker under the player I control
     const me = vs.ctrl;
     if (me >= 0 && P[me]) { this.ring.visible = true; this.ring.material.opacity = vs.pf[me] & 256 ? 0.35 : 0.96; this.ring.position.set(P[me].g.position.x, 0.05, P[me].g.position.z); } else this.ring.visible = false;
+    const am = vs.aim ? Math.hypot(vs.aim.mx, vs.aim.mz) : 0;
+    if (me >= 0 && P[me] && am > 0.15) {
+      const a = Math.atan2(vs.aim.mz, vs.aim.mx), r = RING + 1.15; this.arrow.visible = true; this.arrow.rotation.y = a;
+      this.arrow.position.set(P[me].g.position.x + Math.cos(a) * r, 0.06, P[me].g.position.z - Math.sin(a) * r); this.arrow.material.color.setHex(vs.aim.spr ? 0x2bff7a : 0xffffff);
+    } else this.arrow.visible = false;
 
     // camera: high behind the near touchline, looking down at the ball and following it along and across the pitch
-    const k = 1 - Math.exp(-dt * 4.2), half = CAM_D * this.tanH;
-    const tx = Math.min(L + CAM_OUT - half, Math.max(half - CAM_OUT, bx)), tz = Math.min(Wd - CAM_FAR, Math.max(CAM_NEAR, bz - 5));
-    if (this.snap) { this.camX = tx; this.camZ = tz; this.snap = false; }
+    const k = 1 - Math.exp(-dt * 4.2), half = CAM_D * this.tanH, hero = vs.cele >= 0 && P[vs.cele] ? P[vs.cele].g.position : null;
+    let tx = Math.min(L + CAM_OUT - half, Math.max(half - CAM_OUT, bx)), tz = Math.min(Wd - CAM_FAR, Math.max(CAM_NEAR, bz - 5));
+    if (hero) { tx = hero.x - (hero.x > L / 2 ? 6 : -6); tz = -hero.z; }                      // after a goal: close in on the scorer
+    this.camD += ((hero ? 46 : CAM_D) - this.camD) * (1 - Math.exp(-dt * (hero ? 2.6 : 5)));
+    if (this.snap) { this.camD = CAM_D; this.camX = tx; this.camZ = tz; this.snap = false; }
     this.camX += (tx - this.camX) * k;
     this.camZ += (tz - this.camZ) * k;
-    this.cam.position.set(this.camX, CAM_D * Math.sin(CAM_TILT), -this.camZ + CAM_D * Math.cos(CAM_TILT));
+    this.cam.position.set(this.camX, this.camD * Math.sin(CAM_TILT), -this.camZ + this.camD * Math.cos(CAM_TILT));
     this.cam.lookAt(this.camX, 0, -this.camZ);
     this.fx.update(dt);
     this.r.render(this.scene, this.cam);
+  }
+
+  // before the match: 'stadium' sweeps over the ground, 'team' looks at one side lined up on the centre spot. t: 0..1
+  intro(kind, side, t, now, dt) {
+    const P = this.players, cx = L / 2, cz = Wd / 2; this.ring.visible = this.arrow.visible = false;
+    let j = 0;
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i], mine = kind === 'team' ? ((i / 11) | 0) === side : true; p.g.visible = mine; if (!mine) continue;
+      p.rg.material.opacity = 0; p.fl.visible = false; p.mat.rotation = 0; p.s.position.y = Math.max(0, Math.sin(now * 0.004 + i)) * 0.08;
+      if (kind === 'team') { const back = j >= 5, n = back ? 6 : 5, q = back ? j - 5 : j; p.g.position.set(cx + (q - (n - 1) / 2) * 3.7, 0, -cz - (back ? 2.6 : 0)); this.setFlip(p, q < (n - 1) / 2); j++; }
+      else { const s = (i / 11) | 0; p.g.position.set(cx + (s ? 1 : -1) * (3 + (i % 11) * 2.4), 0, -cz + 6); this.setFlip(p, s === 0); }
+    }
+    this.ball.position.set(cx, BALL_R, -cz + (kind === 'team' ? 2.4 : 0)); this.ballSh.position.set(cx, 0.035, this.ball.position.z);
+    const c = this.cam, fov = c.fov, e = t * t * (3 - 2 * t);
+    if (kind === 'team') { c.fov = 30; c.position.set(cx - 4 + 8 * e, 3.4, -cz + 25 - 2.5 * e); c.updateProjectionMatrix(); c.lookAt(cx, 3.1, -cz); }
+    else { c.fov = 46; const a = -0.34 + e * 0.68; c.position.set(cx + Math.sin(a) * 100, 46 - 26 * e, -cz + Math.cos(a) * 92); c.updateProjectionMatrix(); c.lookAt(cx, 4, -cz - 14); }
+    this.fx.update(dt); this.r.render(this.scene, c);
+    c.fov = fov; c.updateProjectionMatrix(); this.snap = true;
+  }
+  ready() { for (const p of this.players) p.g.visible = true; this.snap = true; }
+
+  footOf(i) {
+    const p = this.players[i]; if (!p) return null;
+    this.v3.set(p.g.position.x, 0, p.g.position.z + RING + 0.25).project(this.cam);
+    return { x: (this.v3.x * 0.5 + 0.5) * this.w, y: (-this.v3.y * 0.5 + 0.5) * this.h };
   }
 
   // screen position (in canvas CSS pixels) of a point above a player's head

@@ -1,6 +1,6 @@
 // Match simulation. Pure logic (no DOM): the host runs it, and tests run it headless.
 // Team 0 attacks toward +x (its goal is at x=0), team 1 attacks toward -x.
-import { FORMATIONS } from './formations.js?v=20';
+import { FORMATIONS } from './formations.js?v=21';
 
 // The pitch is K times a real one in every direction (goals and boxes too). Players, their speed and their reach are not scaled,
 // so K is how much room there is around each player.
@@ -90,7 +90,7 @@ export function createMatch(teams, seed = 1) {
   const S = {
     tick: 0, time: MATCH_SECONDS, phase: 'kickoff', phaseT: 3, count: true, half: 1, score: [0, 0], rng: seed | 0,
     ball: { x: L / 2, y: 0, z: Wd / 2, vx: 0, vy: 0, vz: 0, owner: -1, lastTeam: 0, lastKicker: -1, kickT: 0, fl: null, off: null, free: 0 },
-    players: [], ctrl: [0, 11], inp: [blankInput(), blankInput()], buf: [null, null], ev: [], restart: null, kick: 0, set: null, skip: [false, false], shT: [0, 0], eat: [0, 0], adv: null, ck: null, runC: [60, 60],
+    players: [], ctrl: [0, 11], inp: [blankInput(), blankInput()], buf: [null, null], ev: [], restart: null, kick: 0, set: null, skip: [false, false], shT: [0, 0], eat: [0, 0], adv: null, ck: null, ko: false, gg: false, runC: [60, 60],
     side: 0,                                       // 1: ends have been changed. The match itself always runs with team 0 toward +x; whoever draws it turns the picture round
     stats: { shots: [0, 0], onT: [0, 0], pass: [0, 0], passOk: [0, 0], tk: [0, 0], tkWon: [0, 0], cross: [0, 0], crossOk: [0, 0], blocks: [0, 0], saves: [0, 0], ints: [0, 0], poss: [0, 0], foul: [0, 0], yel: [0, 0], red: [0, 0], offs: [0, 0], pk: [0, 0], fk: [0, 0], adv: 0, back: 0, sk: [0, 0], how: {}, how2: {} },
   };
@@ -628,7 +628,7 @@ function skill(S, p, ax, az) {
 }
 
 function fake(S, p) {
-  p.fkT = 0.45; p.cdS = 1.5; p.vx *= 0.25; p.vz *= 0.25;
+  p.wk = null; p.kT = 0; p.fkT = 0.45; p.cdS = 1.5; p.vx *= 0.25; p.vz *= 0.25;
   for (let i = 1; i < 11; i++) {
     const o = S.players[(1 - p.team) * 11 + i];
     if (o.st !== OK || hyp(o.x - p.x, o.z - p.z) > 3.4) continue;
@@ -1473,7 +1473,8 @@ export function step(S) {
       if (S.phase === 'goal') { stepBall(S, dt); if (b.x < -1.9 * K) { b.x = -1.9 * K; b.vx = b.vz = 0; } if (b.x > L + 1.9 * K) { b.x = L + 1.9 * K; b.vx = b.vz = 0; } }
     }
     if (S.phaseT <= 0) {
-      if (S.phase === 'goal') { placeKickoff(S, S.kick); S.phase = 'kickoff'; S.phaseT = 0.6; }
+      if (S.phase === 'goal' && S.gg) { S.phase = 'end'; S.ev.push(['e']); }
+      else if (S.phase === 'goal') { placeKickoff(S, S.kick); S.phase = 'kickoff'; S.phaseT = 0.6; }
       else if (S.phase === 'half') { S.side = 1; placeKickoff(S, 1); S.phase = 'kickoff'; S.phaseT = 3; S.count = true; }
       else if (S.phase === 'dead') doRestart(S);
     }
@@ -1518,7 +1519,12 @@ export function step(S) {
     S.time -= dt;
     const shotOn = b.fl && b.fl.k === 'shot' && !b.fl.done;            // the whistle waits for a shot that is on its way
     if (S.half === 1 && S.time <= MATCH_SECONDS / 2) { if (shotOn) S.time = MATCH_SECONDS / 2; else { S.half = 2; S.time = MATCH_SECONDS / 2; S.phase = 'half'; S.phaseT = 3.5; S.restart = null; S.ev.push(['h']); } }
-    if (S.time <= 0) { S.time = 0; if (!shotOn) { S.phase = 'end'; S.ev.push(['e']); } }
+    if (S.time <= 0) {
+      S.time = 0;
+      if (!shotOn && S.ko && S.score[0] === S.score[1]) { // a cup match needs a winner: another minute, the next goal decides
+        S.ev.push(['h']); S.kick = S.gg ? 1 - S.kick : 0; S.gg = true; S.restart = null; S.time = 60; placeKickoff(S, S.kick); S.phase = 'kickoff'; S.phaseT = 3; S.count = true;
+      } else if (!shotOn) { S.phase = 'end'; S.ev.push(['e']); }
+    }
   }
 }
 

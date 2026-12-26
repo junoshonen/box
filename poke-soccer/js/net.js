@@ -1,7 +1,7 @@
 // Quick match over WebRTC (PeerJS): the two devices talk directly, a public PeerJS server only introduces them.
 // Matching uses a few well-known ids as "rooms": whoever gets the id first waits there as host, the next one joins.
 /* global Peer */
-const PREFIX = 'junoshonen-pokesoccer-1-q';
+const PREFIX = 'junoshonen-pokesoccer-2-q', ROOM = 'junoshonen-pokesoccer-2-r';
 const SLOTS = 5;
 
 // a few public STUN servers (to find a direct path) and PeerJS's public relay as the fallback
@@ -57,9 +57,25 @@ function watch(c, tag) {
   }, 100);
 }
 
+export const newCode = () => String(1000 + Math.floor(Math.random() * 9000));
+
 export class Net {
   // on: { matched(role), data(msg), closed() }
   constructor(on) { this.on = on; this.peer = null; this.conn = null; this.role = null; this.dead = false; this.timer = 0; this.rtt = 0; }
+
+  // A room of one's own: the code goes to a friend, who joins with it. on.status: 'open' waiting, 'none' no such room, 'full'
+  openRoom(code) {
+    this.dead = false; const peer = this.peer = new Peer(ROOM + code, peerOptions());
+    peer.on('open', () => { if (this.on.status) this.on.status('open', code); peer.on('connection', (c) => { if (this.conn) { c.on('open', () => { try { c.send('["busy"]'); } catch (e) { /* gone */ } setTimeout(() => c.close(), 300); }); return; } this.attach(c, 'host'); }); });
+    peer.on('disconnected', () => { if (!this.dead && !peer.destroyed) { try { peer.reconnect(); } catch (e) { /* ignore */ } } });
+    peer.on('error', (e) => { if (this.dead || this.peer !== peer || this.conn) return; peer.destroy(); this.retry(() => this.openRoom(e.type === 'unavailable-id' ? newCode() : code), e.type === 'unavailable-id' ? 50 : 1500); });
+  }
+  joinRoom(code, tries = 0) {
+    this.dead = false; const peer = this.peer = new Peer(undefined, peerOptions()); let done = false;
+    const fail = (why) => { if (done || this.dead) return; done = true; clearTimeout(this.timer); try { peer.destroy(); } catch (e) { /* ignore */ } if (why === 'again' && tries < 2) this.retry(() => this.joinRoom(code, tries + 1), 300); else if (this.on.status) this.on.status(why === 'again' ? 'fail' : why); };
+    peer.on('open', () => { const c = peer.connect(ROOM + code, { reliable: false, serialization: 'raw' }); this.timer = setTimeout(() => fail('again'), 10000); c.on('open', () => { if (done) return; clearTimeout(this.timer); this.attach(c, 'guest', () => fail('full')); }); c.on('error', () => fail('again')); });
+    peer.on('error', (e) => { if (this.peer === peer && !this.conn) fail(e.type === 'peer-unavailable' ? 'none' : 'again'); });
+  }
 
   quickMatch() { this.dead = false; this.host(0); }
 

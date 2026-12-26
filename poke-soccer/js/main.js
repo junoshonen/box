@@ -1,14 +1,15 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=20';
-import * as snd from './sound.js?v=20';
-import { initHowto } from './howto.js?v=20';
-import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=20';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=20';
-import { PLAY_GROUP } from './skills.js?v=20';
-import * as sim from './sim.js?v=20';
-import { makeBot, botInput } from './bot.js?v=20';
-import { View } from './render.js?v=20';
-import { Pad } from './input.js?v=20';
-import { Net } from './net.js?v=20';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=21';
+import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=21';
+import * as snd from './sound.js?v=21';
+import { initHowto } from './howto.js?v=21';
+import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=21';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=21';
+import { PLAY_GROUP } from './skills.js?v=21';
+import * as sim from './sim.js?v=21';
+import { makeBot, botInput } from './bot.js?v=21';
+import { View } from './render.js?v=21';
+import { Pad } from './input.js?v=21';
+import { Net, newCode } from './net.js?v=21';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -82,13 +83,16 @@ function home() {
   $('#hform').textContent = l.f;
   $('#hrec').innerHTML = `<div><b>${rec.w | 0}</b>승</div><div><b>${rec.d | 0}</b>무</div><div><b>${rec.l | 0}</b>패</div>`;
   $('#hlast').innerHTML = (Array.isArray(rec.last) ? rec.last : []).slice(-5).map((x) => (x === 'w' ? '<i class="w">승</i>' : x === 'l' ? '<i class="l">패</i>' : '<i>무</i>')).join('');
+  const rk = getRank(); $('#hrank').textContent = rk.n ? `${tier(rk.r)} ${rk.r}` : ''; for (const id of ['#levels', '#plays', '#room', '#cup']) $(id).classList.add('hidden');
   show('home'); lobby('home');
 }
 const editTeam = () => { lob.kind = ''; show('lineup'); drawLineup(); };
-function start(solo, lv = 1) {
+// cup: the cup this match belongs to
+function start(solo, lv = 1, cup = null) {
   if (!isFull()) { editTeam(); return; }
   myTeam = cleanTeam({ ...getLineup(), n: store.get('pokesoccer.name', '트레이너') });
   goLandscape();
+  if (cup) { cup.teams[0] = myTeam; const r = cupRound(cup); startMatch('solo', [myTeam, cleanTeam(cup.teams[cupFoe(cup)])], (Math.random() * 2 ** 31) | 0, cupLevel(r), { cup }); return; }
   if (solo) { startMatch('solo', [myTeam, randomTeam(lv)], (Math.random() * 2 ** 31) | 0, lv); return; }
   search();
 }
@@ -99,20 +103,62 @@ function search() {
   const t0 = performance.now(), tick = () => { const s = ((performance.now() - t0) / 1000) | 0; $('#mtime').textContent = String((s / 60) | 0).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
   clearInterval(searchT); tick(); searchT = setInterval(tick, 250);
   net = new Net({
-    matched: (role) => { if (role === 'guest') net.send(['hello', myTeam]); },
+    matched: (role) => { if (role === 'guest') net.send(['hello', myTeam, getRank().r]); },
     data: onNet,
     closed: () => { if (G && !G.over) finish('연결이 끊겼습니다'); else if (!G) { net.close(); search(); } },
     status: (s) => { if (s === 'retry') $('#mtext').textContent = '연결 다시 시도 중...'; },
   });
-  net.quickMatch();
+  net.ranked = true; net.quickMatch();
+}
+
+// ------------------------------------------------------------------ playing a friend: one opens a room, the other types its four digits
+let typed = '';
+function openRoomScreen(msg = '') {
+  if (!isFull()) { editTeam(); return; }
+  if (net) { net.on.closed = () => {}; net.close(); net = null; }
+  typed = ''; $('#room').classList.remove('hidden'); $('#rmsg').textContent = msg; $('#rcode').textContent = ''; $('#rmake').disabled = false; showTyped();
+}
+function showTyped() { $('#rtyped').replaceChildren(...[0, 1, 2, 3].map((i) => { const e = document.createElement('b'); e.textContent = typed[i] || ''; return e; })); }
+function roomNet(join) {
+  if (net) { net.on.closed = () => {}; net.close(); }
+  myTeam = cleanTeam({ ...getLineup(), n: store.get('pokesoccer.name', '트레이너') });
+  const n = net = new Net({
+    matched: (role) => { $('#rmsg').textContent = '연결됨'; if (role === 'guest') n.send(['hello', myTeam, getRank().r]); }, data: onNet,
+    closed: () => { if (net !== n) return; if (G && !G.over) finish('연결이 끊겼습니다'); else if (!G) openRoomScreen('연결이 끊겼습니다'); },
+    status: (s, code) => { if (net !== n) return; if (s === 'open') { $('#rcode').textContent = code; $('#rmsg').textContent = '친구를 기다리는 중'; } else { typed = ''; showTyped(); $('#rmsg').textContent = s === 'none' ? '없는 방입니다' : s === 'full' ? '이미 시작한 방입니다' : '연결하지 못했습니다'; } },
+  });
+  n.ranked = false; goLandscape(); if (join) { $('#rcode').textContent = ''; $('#rmsg').textContent = '연결 중'; $('#rmake').disabled = false; n.joinRoom(join); } else { $('#rmsg').textContent = '방 만드는 중'; $('#rmake').disabled = true; n.openRoom(newCode()); }
+}
+function initRoom() {
+  $('#rkeys').replaceChildren(...['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '←'].map((k) => { const b = document.createElement('button'); b.textContent = k; b.className = k ? 'wh' : 'wh none'; b.onclick = () => { if (!k) return; if (k === '←') typed = typed.slice(0, -1); else if (typed.length < 4) typed += k; showTyped(); if (typed.length === 4 && k !== '←') roomNet(typed); }; return b; }));
+  $('#rmake').onclick = () => roomNet(''); $('#rclose').onclick = () => { if (net) { net.on.closed = () => {}; net.close(); net = null; } $('#room').classList.add('hidden'); };
+}
+
+// ------------------------------------------------------------------ the cup
+const power = (t) => t.m.reduce((a, id) => a + total(id), 0);
+function openCup() {
+  if (!isFull()) { editTeam(); return; }
+  const me = cleanTeam({ ...getLineup(), n: store.get('pokesoccer.name', '트레이너') }); let c = getCup(); if (!c) c = newCup(me, randomTeam); c.teams = c.teams.map(cleanTeam); c.teams[0] = me;
+  const chip = (r, i) => { // team i of round r (r = 4: the winner)
+    const d = document.createElement('div'), id = c.rounds[r] ? c.rounds[r][i] : undefined, s = c.res[r]; d.className = 'cc'; if (id === undefined) return d;
+    const t = c.teams[id], im = document.createElement('img'), b = document.createElement('b'); im.src = img(aceOf(t)); b.textContent = t.n; d.append(im, b); if (id === 0) d.classList.add('me');
+    if (s) { const q = s[i >> 1], e = document.createElement('i'); e.textContent = q[i & 1]; d.append(e); if (q[i & 1] < q[1 - (i & 1)]) d.classList.add('lost'); } return d;
+  };
+  const col = (r, a, b) => { const e = document.createElement('div'); e.className = 'ccol r' + r; for (let i = a; i < b; i += 2) { const p = document.createElement('div'); p.className = 'cpair'; p.append(chip(r, i)); if (r < 4 && i + 1 < b) p.append(chip(r, i + 1)); e.append(p); } return e; };
+  const mid = document.createElement('div'); mid.className = 'cmidc'; const w = chip(4, 0); w.classList.add('win'); mid.append(w, chip(3, 0), chip(3, 1));
+  $('#cbr').replaceChildren(col(0, 0, 8), col(1, 0, 4), col(2, 0, 2), mid, col(2, 2, 4), col(1, 4, 8), col(0, 8, 16));
+  const done = cupDone(c), r = cupRound(c), n = cupsWon();
+  $('#ctitle').textContent = done ? (c.out ? `${ROUNDS[c.res.findIndex((x, k) => c.rounds[k][0] === 0 && x[0][0] < x[0][1])]} 탈락` : '우승!') : ROUNDS[r]; $('#cwon').textContent = n ? `우승 ${n}회` : '';
+  $('#cgo').textContent = done ? '새 대회' : '경기 시작'; $('#cgo').onclick = () => { if (done) { store.set('pokesoccer.cup', null); openCup(); } else start(true, 0, c); };
+  $('#cup').classList.remove('hidden');
 }
 
 function onNet(m) {
   if (m[0] === 'hello' && net.role === 'host' && !G) {
-    const teams = [myTeam, cleanTeam(m[1])], seed = (Math.random() * 2 ** 31) | 0;
-    net.send(['start', seed, teams]);
-    startMatch('host', teams, seed);
-  } else if (m[0] === 'start' && net.role === 'guest' && !G) startMatch('guest', [cleanTeam(m[2][0]), cleanTeam(m[2][1])], m[1]);
+    const teams = [myTeam, cleanTeam(m[1])], seed = (Math.random() * 2 ** 31) | 0, ranks = [getRank().r, cleanRank(m[2])];
+    net.send(['start', seed, teams, ranks]);
+    startMatch('host', teams, seed, 1, { ranked: net.ranked, ranks });
+  } else if (m[0] === 'start' && net.role === 'guest' && !G) startMatch('guest', [cleanTeam(m[2][0]), cleanTeam(m[2][1])], m[1], 1, { ranked: net.ranked, ranks: Array.isArray(m[3]) ? m[3].map(cleanRank) : [1000, 1000] });
   else if (!G) return;
   else if (m[0] === 'skip') { G.skipOp = true; trySkip(); }
   else if (m[0] === 'bye') { if (!G.over) finish('상대가 나갔습니다'); }
@@ -145,7 +191,8 @@ async function prematch(g, teams, loaded) {
   $('#skip').textContent = '»';
   if (g.role !== 'solo') { clearInterval(searchT); $('#mtext').textContent = '상대를 찾았습니다'; $('#matching').classList.add('found'); $('#mcancel').style.visibility = 'hidden'; await wait(g, 1100); if (!ok()) return; }
   // the two trainers
-  for (const [id, t] of [['#vL', me], ['#vR', op]]) { const el = $(id), a = aceOf(t); el.style.setProperty('--c', typeColor(DB.byId.get(a).t[0])); el.querySelector('img').src = img(a); el.querySelector('b').textContent = t.n; }
+  for (const [id, t] of [['#vL', me], ['#vR', op]]) { const el = $(id), a = aceOf(t); el.style.setProperty('--c', typeColor(DB.byId.get(a).t[0])); el.querySelector('img').src = img(a); el.querySelector('b').textContent = t.n; el.querySelector('.vr').textContent = g.ranked ? `${tier(g.ranks[t === teams[0] ? 0 : 1])} ${g.ranks[t === teams[0] ? 0 : 1]}` : g.cup ? (t === me ? '' : ROUNDS[cupRound(g.cup)]) : ''; }
+  $('.cbar span').textContent = g.ranked ? '랭크 대전' : g.cup ? '토너먼트 ' + ROUNDS[cupRound(g.cup)] : g.role === 'solo' ? '연습 경기' : '친구 대전';
   show('versus'); $('#versus').appendChild($('#skip')); $('#skip').classList.remove('hidden');
   for (let n = 4; n > 0; n--) { $('#vcount').textContent = n; $('#vcount').style.setProperty('--p', n * 25 + '%'); await wait(g, 900); if (!ok()) return; }
   // how they compare
@@ -173,10 +220,11 @@ function drawBoard(t, op) {
 }
 
 // ------------------------------------------------------------------ match
-async function startMatch(role, teams, seed, lv = 1) {
+async function startMatch(role, teams, seed, lv = 1, x = {}) {
   const lite = teams.map((t) => ({ f: t.f, mons: t.m.map(monLite) }));
-  const my = role === 'guest' ? 1 : 0, S0 = sim.createMatch(lite, seed);
+  const my = role === 'guest' ? 1 : 0, S0 = sim.createMatch(lite, seed); if (x.cup) S0.ko = true;
   const g = G = {
+    cup: x.cup || null, ranked: !!x.ranked, ranks: x.ranks || [1000, 1000],
     role, my, teams, S: role === 'guest' ? null : S0, bot: role === 'solo' ? makeBot(seed, lv) : null,
     names: lite.map((t) => t.mons.map((m) => m.n)), speeds: lite.flatMap((t) => t.mons.map((m) => sim.speedsOf(m.s))),
     acc: 0, last: performance.now(), snaps: [], offs: [], gin: { mx: 0, mz: 0, spr: false, prs: false }, evq: [], sendAt: 0, lastIn: '',
@@ -367,14 +415,14 @@ function hint(mode, me) {
 
 function hud(now) {
   const vs = G.vs, my = G.my, gs = Math.floor(Math.max(0, sim.MATCH_SECONDS - G.time) * (5400 / sim.MATCH_SECONDS));
-  text('#clock', String(Math.floor(gs / 60)).padStart(2, '0') + ':' + String(gs % 60).padStart(2, '0'));
+  const gold = G.S && G.S.gg; if (gold) text('#clock', '골든골'); else text('#clock', String(Math.floor(gs / 60)).padStart(2, '0') + ':' + String(gs % 60).padStart(2, '0'));
   text('#sc0', G.score[my]); text('#sc1', G.score[1 - my]); text('#ls0', G.score[my]); text('#ls1', G.score[1 - my]);
   text('#ping', net && net.rtt ? Math.round(net.rtt) + 'ms' : '');
   // count-down, half time and full time use the strip at the bottom
   const counting = G.phase === 0 && G.cd > 0, brk = G.phase === 5, end = G.phase === 4;
   flag('#game', 'pre', counting || brk || end || G.phase === 2);
   flag('#bigno', 'hidden', !counting); if (counting) text('#bigno', G.cd);
-  flag('#lower', 'hidden', !(counting || brk || end)); text('#lsub', brk ? '전반 종료' : end ? '경기 종료' : gs < 60 ? '포켓 스타디움' : '후반 시작');
+  flag('#lower', 'hidden', !(counting || brk || end)); text('#lsub', brk ? '전반 종료' : end ? '경기 종료' : gold ? '골든골' : gs < 60 ? '포켓 스타디움' : '후반 시작');
   // goal
   const cele = G.phase === 2 && now - G.goalAt > 500 && !G.replay;
   flag('#rlabel', 'hidden', !G.replay); if (!G.intro) { flag('#skip', 'hidden', !G.replay); if (G.replay) text('#skip', G.rSkip && G.role !== 'solo' ? '» 1/2' : '»'); }
@@ -467,6 +515,9 @@ function finish(why) {
   text('#r0', a); text('#r1', b);
   text('#rtext', why || (res === 'w' ? '승리' : res === 'l' ? '패배' : '무승부'));
   if (!why && G.role !== 'solo') { const rec = store.get('pokesoccer.record', { w: 0, d: 0, l: 0, last: [] }); rec[res] = (rec[res] | 0) + 1; rec.last = (Array.isArray(rec.last) ? rec.last : []).concat(res).slice(-5); store.set('pokesoccer.record', rec); }
+  text('#rrank', '');
+  if (G.ranked && !G.intro && (!why || why === '상대가 나갔습니다')) { const q = settle(G.ranks[1 - G.my], why || res === 'w' ? 1 : res === 'd' ? 0.5 : 0); text('#rrank', `${tier(q.r)} ${q.r} (${q.d < 0 ? '−' : '+'}${Math.abs(q.d)})`); }
+  if (G.cup && !why) { cupResult(G.cup, [a, b], power); text('#rrank', G.cup.out ? ROUNDS[G.cup.res.findIndex((r, k) => G.cup.rounds[k][0] === 0 && r[0][0] < r[0][1])] + ' 탈락' : cupDone(G.cup) ? '우승!' : ROUNDS[cupRound(G.cup)] + ' 진출'); }
   const st = G.stats, el = $('#rstats'); el.replaceChildren();
   if (st) {
     const m = G.my, v = (k, t) => +st[k][t] || 0, pc = (x, y) => (y ? Math.round(100 * x / y) : 0), P = v(2, 0) + v(2, 1);
@@ -478,11 +529,12 @@ function finish(why) {
 
 function leave() { snd.crowdStop();
   cancelAnimationFrame(raf); clearInterval(searchT);
-  if (G) G.skip();
+  if (G) G.skip(); const cup = !!(G && G.cup), room = !!(G && G.role !== 'solo' && !G.ranked);
+  if (G && !G.over && G.ranked && !G.intro) settle(G.ranks[1 - G.my], 0);   // walking out of a ranked match is a defeat
   if (net) { const n = net; net = null; if (G && !G.over) n.send(['bye']); n.on.closed = () => {}; setTimeout(() => n.close(), G && !G.over ? 150 : 0); }
   if (wake) { try { wake.release(); } catch (e) { /* ignore */ } wake = null; }
   if (pad) pad.reset();
-  G = null; home();
+  G = null; home(); if (cup) openCup(); else if (room) openRoomScreen();
 }
 
 async function boot() {
@@ -494,10 +546,11 @@ async function boot() {
   initLineup(home);
   $('#nick').addEventListener('change', () => { const n = cleanName($('#nick').value); store.set('pokesoccer.name', n); $('#nick').value = n; });
   initHowto();
-  $('#toteam').onclick = editTeam; $('#play').onclick = () => start(false); const lvl = $('#levels'); // practice: pick a level first
+  $('#toteam').onclick = editTeam; initRoom(); const ply = $('#plays'); $('#play').onclick = () => { if (FAST) { start(false); return; } if (!isFull()) { editTeam(); return; } lvl.classList.add('hidden'); ply.classList.toggle('hidden'); }; $('#pranked').onclick = () => { ply.classList.add('hidden'); start(false); }; $('#pfriend').onclick = () => { ply.classList.add('hidden'); openRoomScreen(); }; const lvl = $('#levels'); // practice: pick a level first
   $('#solo').onclick = () => { if (FAST) { start(true, Number(QS.get('lv') || 1)); return; } if (!isFull()) { editTeam(); return; } lvl.classList.toggle('hidden'); };
-  lvl.querySelectorAll('button').forEach((b, i) => { b.onclick = () => { lvl.classList.add('hidden'); start(true, i); }; });
-  $('#home').addEventListener('pointerdown', (e) => { if (!e.target.closest('#levels, #solo')) lvl.classList.add('hidden'); });
+  $('#pcup').onclick = () => { lvl.classList.add('hidden'); openCup(); }; $('#cclose').onclick = () => $('#cup').classList.add('hidden');
+  lvl.querySelectorAll('button:not(#pcup)').forEach((b, i) => { b.onclick = () => { lvl.classList.add('hidden'); start(true, i); }; });
+  $('#home').addEventListener('pointerdown', (e) => { if (!e.target.closest('#levels, #solo')) lvl.classList.add('hidden'); if (!e.target.closest('#plays, #play')) ply.classList.add('hidden'); });
   $('#mcancel').onclick = leave; $('#again').onclick = leave; $('#quit').onclick = leave;
   // sound and vibration
   const lab = () => { $$('.sndb').forEach((b) => { b.textContent = snd.soundOn() ? '소리 켬' : '소리 끔'; b.classList.toggle('off', !snd.soundOn()); }); $$('.bzb').forEach((b) => { b.textContent = snd.buzzOn() ? '진동 켬' : '진동 끔'; b.classList.toggle('off', !snd.buzzOn()); b.classList.toggle('hidden', !snd.canBuzz()); }); };

@@ -26,11 +26,22 @@ const TABS = [
     { k: 'b3', n: '크로스', r: '낮고\n빠르게', tap: '표시된 곳으로 올리기', hold: '더 빠르게' },
     { k: 'b1', n: '던지기', tap: '스로인', hold: '더 멀리' },
   ], ['코너킥 스틱 위아래: 가까운 쪽, 먼 쪽 (놓으면 가운데)', '올린 뒤 슛을 누르면 헤딩, 발리', '스로인 스틱: 받을 동료 고르기']],
+  ['키보드', null, [
+    ['공통', [['방향키', '이동'], ['E', '질주'], ['길게', '게이지']]],
+    ['공격', [['S', '패스'], ['Z S', '드리븐 패스'], ['Q S', '패스 후 침투'], ['A', '크로스'], ['Z A', '낮고 빠르게'], ['W', '스루 패스'], ['Q W', '로빙 스루'], ['Q', '침투 지시']]],
+    ['슛 · 개인기', [['D', '슛'], ['Z D', '감아차기'], ['Q D', '칩 슛'], ['C D', '파워 슛'], ['D S', '페이크'], ['A S', '페이크'], ['Shift 방향키', '개인기']]],
+    ['수비', [['S', '선수 변경'], ['D', '태클'], ['Z D', '강한 태클'], ['A', '슬라이딩'], ['Q', '압박 수비'], ['Shift 방향키', '페널티킥 막기']]],
+  ]],
 ];
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
 
 function draw(i) {
   [...$('#httabs').children].forEach((b, j) => b.classList.toggle('on', j === i));
+  $('#htcards').classList.toggle('kb', !TABS[i][1]);
+  if (!TABS[i][1]) { // the keyboard: a plain list
+    $('#htcards').replaceChildren(...TABS[i][2].map(([n, L]) => { const c = el('div', 'htkeys'); c.append(el('b', '', n)); for (const [k, t] of L) { const r = el('div'), q = el('span', 'kk'); q.append(...k.split(' ').map((x) => el('kbd', '', x))); r.append(q, el('span', '', t)); c.append(r); } return c; }));
+    $('#httips').replaceChildren(); return;
+  }
   $('#htcards').replaceChildren(...TABS[i][1].map((c) => {
     const card = el('div', 'htcard'), pad = el('div', 'htpad'), b = el('div', 'htbtn' + (c.k === 'bS' ? ' big' : ''), c.n);
     card.style.setProperty('--c', C[c.k]); pad.append(b);

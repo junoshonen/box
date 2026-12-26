@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1020">
 <title>포켓몬 축구</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=20">
+<link rel="stylesheet" href="css/style.css?v=21">
 </head>
 <body>
 <div id="app">
@@ -17,9 +17,17 @@
     <div class="htop">
       <input id="nick" class="nick" maxlength="8" autocomplete="off" spellcheck="false" aria-label="이름">
       <div class="hset"><button class="sndb"></button><button class="bzb"></button></div>
-      <div class="hright"><div id="hrec" class="hrec"></div><div id="hlast" class="hlast"></div></div>
+      <div class="hright"><div id="hrank" class="hrank"></div><div id="hrec" class="hrec"></div><div id="hlast" class="hlast"></div></div>
     </div>
-    <div class="hbtns"><button id="toteam" class="wh"><b>팀 편성</b><span id="hform"></span></button><div class="solobox"><div id="levels" class="levels hidden"><button class="wh">쉬움</button><button class="wh">보통</button><button class="wh">어려움</button></div><button id="solo" class="wh">연습 경기</button></div><button id="tohow" class="wh">조작법</button><button id="play" class="ye">경기 찾기</button></div>
+    <div class="hbtns"><button id="toteam" class="wh"><b>팀 편성</b><span id="hform"></span></button><div class="solobox"><div id="levels" class="levels hidden"><button class="wh">쉬움</button><button class="wh">보통</button><button class="wh">어려움</button><button id="pcup" class="wh cupb">토너먼트</button></div><button id="solo" class="wh">연습 경기</button></div><button id="tohow" class="wh">조작법</button><div class="solobox playbox"><div id="plays" class="levels hidden"><button id="pranked" class="wh">랭크 대전</button><button id="pfriend" class="wh">친구와 하기</button></div><button id="play" class="ye">경기 찾기</button></div></div>
+    <div id="cup" class="howto cup hidden">
+      <div class="httop"><b id="ctitle" class="cttl"></b><span id="cwon"></span><button id="cgo" class="ye"></button><button id="cclose" class="xbtn" aria-label="닫기">✕</button></div>
+      <div id="cbr" class="cbr"></div>
+    </div>
+    <div id="room" class="howto room hidden">
+      <div class="httop"><b class="cttl">친구와 하기</b><span id="rmsg"></span><button id="rclose" class="xbtn" aria-label="닫기">✕</button></div>
+      <div class="rbody"><div class="rside"><button id="rmake" class="ye">방 만들기</button><b id="rcode" class="rcode"></b></div><div class="rside"><span>코드 입력</span><div id="rtyped" class="rtyped"></div><div id="rkeys" class="rkeys"></div></div></div>
+    </div>
     <div id="howto" class="howto hidden">
       <div class="httop"><div id="httabs" class="forms"></div><button id="htclose" class="xbtn" aria-label="닫기">✕</button></div>
       <div id="htcards" class="htcards"></div>
@@ -55,8 +63,8 @@
 
   <!-- 양 팀 대결 -->
   <section id="versus" class="screen land hidden">
-    <div id="vL" class="vs vL"><img alt=""><div class="vbar"><b></b></div></div>
-    <div id="vR" class="vs vR"><img alt=""><div class="vbar"><b></b></div></div>
+    <div id="vL" class="vs vL"><img alt=""><div class="vbar"><b></b><span class="vr"></span></div></div>
+    <div id="vR" class="vs vR"><img alt=""><div class="vbar"><b></b><span class="vr"></span></div></div>
     <div class="vmid"><div class="vsx">VS</div><div id="vcount" class="vcount">5</div></div>
   </section>
 
@@ -104,13 +112,13 @@
   <!-- 결과 -->
   <section id="result" class="screen land hidden">
     <div class="rhead"><div class="rt"><i class="sq me"><img id="ri0" alt=""></i><b id="rn0"></b></div><div class="rscore"><b id="r0">0</b><i></i><b id="r1">0</b></div><div class="rt"><b id="rn1"></b><i class="sq op"><img id="ri1" alt=""></i></div></div>
-    <div id="rtext" class="rtext"></div>
+    <div id="rtext" class="rtext"></div><div id="rrank" class="rrank"></div>
     <div id="rstats" class="rstats"></div>
     <button id="again" class="go ragain">계속</button>
   </section>
 
 </div>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=20"></script>
+<script type="module" src="js/main.js?v=21"></script>
 </body>
 </html>

@@ -29,7 +29,7 @@ const when = (e) => { const n = performance.now(); return e.timeStamp > 0 && e.t
 export class Pad {
   constructor(isRot) {
     this.isRot = isRot;                                                 // () => true when the match screen is turned 90° by CSS
-    this.mx = 0; this.mz = 0; this.acts = []; this.keys = new Set(); this.kspr = 0; this.kprs = false; this.lprs = false;
+    this.mx = 0; this.mz = 0; this.acts = []; this.keys = new Set(); this.kch = null; this.qAt = 0; this.adAt = -1e9; this.lprs = false;
     this.held = new Map();                                              // pointer id -> what it is doing on the buttons
     this.ch = null;                                                     // the kick being charged: { name, t0 }
     this.done = null;                                                   // the last released gauge, still shown for a moment: { v, t, shot }
@@ -49,7 +49,7 @@ export class Pad {
     this.setMode('none', false);
   }
   grab(el, e) { try { el.setPointerCapture(e.pointerId); } catch (x) { /* synthetic pointer */ } }
-  reset() { for (const h of this.held.values()) this.el[h.k].classList.remove('down', 'u', 'd', 'l', 'r'); this.held.clear(); this.ch = null; this.keys.clear(); this.kspr = 0; this.kprs = this.lprs = false; this.acts = []; this.mx = this.mz = 0; this.stickId = null; this.showStick(); this.paint(); }
+  reset() { for (const h of this.held.values()) this.el[h.k].classList.remove('down', 'u', 'd', 'l', 'r'); this.held.clear(); this.ch = null; this.keys.clear(); this.kch = null; this.qAt = 0; this.lprs = false; this.acts = []; this.mx = this.mz = 0; this.stickId = null; this.showStick(); this.paint(); }
 
   // screen delta -> delta in the (possibly turned) match screen
   loc(dx, dy) { return this.isRot() ? [dy, -dx] : [dx, dy]; }
@@ -123,29 +123,31 @@ export class Pad {
     return this.done && now - this.done.t < 700 ? { v: this.done.v, shot: this.done.shot, live: false } : null;
   }
 
-  // desktop: arrows / WASD move, Shift sprint (tap = skill or tackle), J pass, U loft, H driven, N pass and go, K through (defence: press), I lob,
-  // G send a run, L or Space shoot (defence: slide), O chip, P power, ; finesse, M fake
+  // Keyboard: arrows move · S pass · A cross · W through · D shoot · E sprint · Shift + arrow skill (penalty: keeper dives) · S while A or D is down: fake
+  // held with a kick: Z finesse shot / driven pass / low cross / hard tackle, Q chip / lobbed through / pass and go, C power shot; Q alone (a tap) sends a run
+  // defence: S switch · D tackle · A slide · Q press while held
   key(e, down) {
     if (e.target && e.target.tagName === 'INPUT') return;
-    const c = e.code, now = when(e);
-    if (c === 'ShiftLeft' || c === 'ShiftRight') { if (down && !this.kspr) this.kspr = now; if (!down) { if (now - this.kspr < TAP_MS) this.acts.push('S'); this.kspr = 0; } return; }
-    const map = { KeyJ: 'B1', KeyU: 'B1u', KeyH: 'B1l', KeyN: 'B1d', KeyK: 'B2', KeyI: 'B2u', KeyG: 'B2d', KeyL: 'B3', Space: 'B3', KeyO: 'B3u', KeyP: 'B3r', Semicolon: 'B3d', KeyM: 'B3l' };
-    if (map[c]) {
-      const a = map[c], k = 'b' + a[1]; e.preventDefault();
-      if (down && !e.repeat) {
-        if (this.mode === 'ko') this.acts.push('B1');
-        else if (this.mode === 'def') { if (k === 'b1') this.acts.push('D1'); else if (k === 'b2') this.kprs = true; else this.acts.push('D3'); }
-        else if (this.mode === 'pkd') this.acts.push('DV');
-        else if (a === 'B3l' || a === 'B2d') this.acts.push(a);
-        else if (KICKS.has(this.mode)) { this.kch = { c, t0: now }; this.ch = { name: k, t0: now }; }
-      } else if (!down) {
-        if (k === 'b2') this.kprs = false;
-        if (this.kch && this.kch.c === c) { if (this.ch && KICKS.has(this.mode)) this.kick(k, a, this.kch.t0, now); this.kch = null; this.ch = null; }
-      }
-      return;
+    const c = e.code, m = this.mode, ARROW = c.startsWith('Arrow'), SHIFT = c === 'ShiftLeft' || c === 'ShiftRight';
+    if (down && (e.ctrlKey || e.metaKey || e.altKey)) return;
+    if (ARROW) e.preventDefault();
+    const fresh = down && !this.keys.has(c); if (down) this.keys.add(c); else this.keys.delete(c);
+    const shift = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'), dir = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => this.keys.has(k));
+    if (fresh && m === 'pkd' && shift && (this.keys.has('ArrowUp') || this.keys.has('ArrowDown')) && (ARROW || SHIFT)) { this.acts.push('DV'); return; }
+    if (fresh && m === 'atk' && shift && dir && (ARROW || SHIFT)) { this.acts.push('S'); return; }
+    const now = when(e), MOD = { KeyZ: 'z', KeyQ: 'q', KeyC: 'c' }[c];
+    if (MOD) { if (fresh) { if (this.kch) this.kch.mod += MOD; if (MOD === 'q') this.qAt = now; } else if (!down && MOD === 'q') { if (m === 'atk' && this.qAt && now - this.qAt < TAP_MS) this.acts.push('B2d'); this.qAt = 0; } return; }
+    if (!['KeyS', 'KeyA', 'KeyW', 'KeyD'].includes(c)) return;
+    if (fresh) {
+      this.qAt = 0;                                                     // Q was held for this kick, it was not a tap
+      if (m === 'def') { if (c === 'KeyS') this.acts.push('D1'); else if (c === 'KeyA') this.acts.push('D3'); else if (c === 'KeyD') this.acts.push(this.keys.has('KeyZ') ? 'Sl' : 'S'); }
+      else if (m === 'ko') this.acts.push('B1'); else if (m === 'atk' && c === 'KeyS' && ((this.kch && this.ch && (this.kch.c === 'KeyA' || this.kch.c === 'KeyD')) || now - this.adAt < 200)) { this.acts.push('B3l'); this.kch = this.ch = null; this.adAt = 0; }      // the shot or cross is called off: a fake
+      else if (KICKS.has(m)) { this.kch = { c, t0: now, mod: ['z', 'q', 'c'].filter((k) => this.keys.has('Key' + k.toUpperCase())).join('') }; this.ch = { name: c === 'KeyD' || (c === 'KeyA' && m === 'ck') ? 'b3' : c === 'KeyW' ? 'b2' : 'b1', t0: now }; }
+    } else if (!down && this.kch && this.kch.c === c) {
+      const q = this.kch; this.kch = null; if (c !== 'KeyS' && c !== 'KeyW') this.adAt = now; if (!this.ch || this.ch.h || !KICKS.has(m)) return;
+      const k = this.ch.name, z = q.mod.includes('z'), l = q.mod.includes('q'), pw = q.mod.includes('c'); this.ch = null;
+      this.kick(k, c === 'KeyS' ? (z ? 'B1l' : l ? 'B1d' : 'B1') : c === 'KeyW' ? (l ? 'B2u' : 'B2') : c === 'KeyA' ? (m === 'ck' ? (z ? 'B3r' : 'B3') : z ? 'B1r' : 'B1u') : m === 'ck' ? (z ? 'B3r' : 'B3') : pw ? 'B3r' : z ? 'B3d' : l ? 'B3u' : 'B3', q.t0, now);
     }
-    if (down) this.keys.add(c); else this.keys.delete(c);
-    if (c.startsWith('Arrow')) e.preventDefault();
   }
 
   // mode: 'atk' | 'def' | 'ko' (we may kick off) | 'fk' free kick | 'pk' penalty | 'pkd' keeper at a penalty | 'ck' corner | 'ti' throw-in | 'none';  clear: the shot button is a clearance here
@@ -171,9 +173,9 @@ export class Pad {
 
   read() {
     let mx = this.mx, mz = this.mz; const k = this.keys, now = performance.now();
-    const kx = (k.has('ArrowRight') || k.has('KeyD') ? 1 : 0) - (k.has('ArrowLeft') || k.has('KeyA') ? 1 : 0), kz = (k.has('ArrowUp') || k.has('KeyW') ? 1 : 0) - (k.has('ArrowDown') || k.has('KeyS') ? 1 : 0);
+    const kx = (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0), kz = (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0);
     if (kx || kz) { const n = Math.hypot(kx, kz); mx = kx / n; mz = kz / n; }
-    let spr = this.kspr > 0 && now - this.kspr > HOLD_MS, prs = this.kprs || this.lprs;
+    let spr = k.has('KeyE'), prs = this.lprs || (this.mode === 'def' && k.has('KeyQ'));
     for (const h of this.held.values()) { if (h.k === 'bS' && now - h.t0 > HOLD_MS) spr = true; if (h.k === 'b2' && this.mode === 'def') prs = true; }
     if (!spr && this.ch && now < this.sprOff) spr = true;               // moving the thumb from sprint to a kick does not slam the brakes on
     const acts = this.acts; this.acts = [];

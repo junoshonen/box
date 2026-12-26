@@ -1,5 +1,5 @@
 // A simple stand-in player. Used for testing (and for trying the game alone with ?bot=1).
-import { L, Wd, K } from './sim.js?v=13';
+import { L, Wd, K } from './sim.js?v=14';
 
 const hyp = Math.hypot;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -25,6 +25,7 @@ export function botInput(S, t, m) {
     return;
   }
   m.cool--;
+  if (b.fl && b.fl.air && b.fl.to === me.id && b.fl.team === t && m.cool <= 0 && hyp(gx - b.fl.tp.x, Wd / 2 - b.fl.tp.z) < 20 * K) { inp.acts.push('B3:15'); m.cool = 40; }      // hit it first time
   if (own && own.id === me.id) {
     const dxg = Math.abs(gx - me.x) / K, dz = (Wd / 2 - me.z) / K, dg = hyp(dxg, dz);   // distances as on a real pitch
     let nd = 1e9, no = null;

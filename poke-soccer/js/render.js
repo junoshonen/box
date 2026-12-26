@@ -1,7 +1,7 @@
 // Broadcast-style 3D pitch with upright 2D Pokémon (three.js).
 import * as THREE from '../vendor/three.module.min.js';
-import { img } from './data.js?v=13';
-import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=13';
+import { img } from './data.js?v=14';
+import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=14';
 
 const BLUE = 0x2a6cf0, RED = 0xe63a33, YEL = 0xffe640;
 const BALL_R = 0.36;   // drawn larger than a real ball so it reads on a phone
@@ -275,6 +275,7 @@ export class View {
   // things that happened in the match: ['k', kind, type, player] kick · ['s', player, type] skill · ['t'|'b'|'v'|'i'|'a', player, type] duel won
   event(e) {
     const k = e[0];
+    if (k === 'h1') { const p = this.players[e[1]]; if (p) { p.air = 0.42; p.airK = e[3]; if (e[2]) this.fx.burst(this.preset(e[2]), p.g.position.x, e[3] ? 2.2 : 1.1, p.g.position.z, 26); } return; }      // header or volley
     if (k === 'k') { if (!e[2]) return; const p = this.players[e[3]]; if (!p) return; const shot = e[1] === 'shoot' || e[1] === 'power' || e[1] === 'finesse' || e[1] === 'chip'; this.fx.burst(this.preset(e[2]), p.g.position.x, 0.3, p.g.position.z, shot ? 26 : 11, shot ? 1.5 : 0.9); return; }
     if (k === 's' || k === 't' || k === 'b' || k === 'v' || k === 'i' || k === 'a') { const p = this.players[e[1]]; if (!p || !e[2]) return; this.fx.burst(this.preset(e[2]), p.g.position.x, k === 'a' ? 1.6 : 0.5, p.g.position.z, k === 'v' ? 28 : k === 's' ? 22 : 16, k === 'v' ? 1.6 : 1.1); }
   }
@@ -454,6 +455,7 @@ export class View {
       else if (f & 128) { rot = (right ? 1 : -1) * 0.30; y += 0.12; }                       // swinging at the ball
       if (st === HOLD) y = 0.1;
       if (vs.cele === i) { y = Math.abs(Math.sin(now * 0.011)) * 1.1; rot = Math.sin(now * 0.011) * 0.2; }
+      if (p.air > 0) { p.air -= dt; const q = Math.sin(Math.max(0, p.air) / 0.42 * Math.PI); y += q * (p.airK ? 1.5 : 0.8); rot = (right ? 1 : -1) * q * (p.airK ? 0.35 : -0.9); }      // jumps to head it / swings a leg at it
       p.s.position.y = y + (st === DOWN || st === SLIDE ? 0.25 : 0);
       p.mat.rotation = rot;
     }

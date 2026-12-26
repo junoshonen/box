@@ -176,6 +176,6 @@ export class Pad {
     for (const h of this.held.values()) { if (h.k === 'bS' && now - h.t0 > HOLD_MS) spr = true; if (h.k === 'b2' && this.mode === 'def') prs = true; }
     if (!spr && this.ch && now < this.sprOff) spr = true;               // moving the thumb from sprint to a kick does not slam the brakes on
     const acts = this.acts; this.acts = [];
-    return { mx, mz, spr, prs, chg: !!this.ch, acts };
+    return { mx, mz, spr, prs, chg: !!this.ch, sh: !!this.ch && this.ch.name === 'b3' && !this.clear, acts };
   }
 }

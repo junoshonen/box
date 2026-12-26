@@ -1,10 +1,11 @@
-// A simple stand-in player. Used for testing (and for trying the game alone with ?bot=1).
-import { L, Wd, K } from './sim.js?v=17';
+// The computer opponent of the practice match. It plays with the same buttons as a person; the levels differ in how it thinks.
+//  0 easy: slow to react, stands off, hardly tackles, shoots plainly · 1 normal · 2 hard: looks for the best pass, dribbles round people, times tackles
+import { L, Wd, K } from './sim.js?v=18';
 
 const hyp = Math.hypot;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-export function makeBot(seed = 7) { return { r: seed >>> 0, cool: 30 }; }
+export function makeBot(seed = 7, level = 1) { return { r: seed >>> 0, cool: 30, level, lag: 0, mx: 0, mz: 0, spr: false }; }
 function rand(m) { m.r = (Math.imul(m.r, 1664525) + 1013904223) >>> 0; return m.r / 4294967296; }
 
 export function botInput(S, t, m) {
@@ -25,7 +26,9 @@ export function botInput(S, t, m) {
     return;
   }
   m.cool--;
-  if (b.fl && b.fl.air && b.fl.to === me.id && b.fl.team === t && m.cool <= 0 && hyp(gx - b.fl.tp.x, Wd / 2 - b.fl.tp.z) < 20 * K) { inp.acts.push('B3:15'); m.cool = 40; }      // hit it first time
+  if (m.level === 2) { hard(S, t, m); return; }
+  const easy = m.level === 0;
+  if (!easy && b.fl && b.fl.air && b.fl.to === me.id && b.fl.team === t && m.cool <= 0 && hyp(gx - b.fl.tp.x, Wd / 2 - b.fl.tp.z) < 20 * K) { inp.acts.push('B3:15'); m.cool = 40; }      // hit it first time
   if (own && own.id === me.id) {
     const dxg = Math.abs(gx - me.x) / K, dz = (Wd / 2 - me.z) / K, dg = hyp(dxg, dz);   // distances as on a real pitch
     let nd = 1e9, no = null;
@@ -57,6 +60,78 @@ export function botInput(S, t, m) {
     if (m.cool <= 0 && me.cdT <= 0 && dOwn < 2.3) { act = rand(m) < 0.18 ? 'D3' : 'S'; m.cool = 28; }
     else if (m.cool <= 0 && dOwn > 14 * K && rand(m) < 0.05) { act = 'D1'; m.cool = 40; }
   }
+  if (easy) { // a beginner: decides three times a second, seldom sprints, leaves the tackling to chance
+    prs = false; if (act === 'S' || act === 'D3') act = own && own.team !== t && rand(m) < 0.25 ? act : null;
+    if (act && act[1] === '3' && act !== 'D3') { act = act === 'B3l' ? null : 'B3'; if (rand(m) < 0.4) act = null; }
+    if (act) m.cool = Math.max(m.cool, 45);
+    if (--m.lag <= 0 || act) { m.lag = 20; const e = (rand(m) - 0.5) * 0.9, c = Math.cos(e), k = Math.sin(e); m.mx = mx * c - mz * k; m.mz = mx * k + mz * c; m.spr = spr && rand(m) < 0.35; }
+    mx = m.mx; mz = m.mz; spr = m.spr;
+    if (own && own.team !== t) { mx *= 0.75; mz *= 0.75; }
+  }
   inp.mx = mx; inp.mz = mz; inp.spr = spr; inp.prs = prs;
   if (act) inp.acts.push(act);
+}
+
+// ------------------------------------------------------------------ hard
+const BASE = [[5, 0.68], [9, 0.55], [12, 0.45], [16, 0.32], [20, 0.22], [25, 0.13], [30, 0.07], [40, 0.02]];
+const goalAt = (d) => { for (let i = 0; i < BASE.length; i++) if (d <= BASE[i][0]) { if (!i) return BASE[0][1]; const [a, p] = BASE[i - 1], [c, q] = BASE[i]; return p + (q - p) * (d - a) / (c - a); } return 0.01; };
+function hard(S, t, m) {
+  const P = S.players, b = S.ball, me = P[S.ctrl[t]], inp = S.inp[t], d0 = t === 0 ? 1 : -1, gx = t === 0 ? L : 0, cz = Wd / 2;
+  const own = b.owner >= 0 ? P[b.owner] : null, foes = P.slice((1 - t) * 11, (1 - t) * 11 + 11).filter((o) => o.st !== 5), gk = foes[0];
+  inp.prs = false; inp.spr = false; inp.mx = inp.mz = 0;
+  if (own && own.id === me.id) {
+    if (me.wk || me.st !== 0) { inp.mx = m.mx; inp.mz = m.mz; return; }
+    const near = (x, z) => { let d = 1e9; for (const o of foes) if (o.role !== 'GK') d = Math.min(d, hyp(o.x + o.vx * 0.25 - x, o.z + o.vz * 0.25 - z)); return d; };
+    const dxg = Math.abs(gx - me.x) / K, dzg = Math.abs(cz - me.z) / K, dg = hyp(dxg, dzg), nd = near(me.x, me.z), u = (x) => (t === 0 ? x : L - x);
+    const worth = (x, z) => { const a = Math.abs(gx - x) / K, c = Math.abs(cz - z) / K; return goalAt(hyp(a, c)) * Math.max(0.3, Math.cos(Math.atan2(c, Math.max(a, 0.5)))); };
+    if (m.cool <= 0) {
+      m.cool = 7;
+      // shoot?
+      const body = foes.some((o) => { if (o.role === 'GK') return false; const ax = gx - me.x, az = cz - me.z, n = hyp(ax, az), ox = o.x - me.x, oz = o.z - me.z, al = (ox * ax + oz * az) / n; return al > 0.4 && al < 8 && Math.abs(ox * az - oz * ax) / n < 1.1; });
+      const shot = worth(me.x, me.z) * (body ? 0.55 : 1) * (nd < 1.8 ? 0.8 : 1), bar = dg < 12 ? 0.22 : dg < 20 ? 0.2 : 0.17;
+      if (shot > bar || (dg < 24 && shot > 0.1 && nd < 3 && rand(m) < 0.25)) {
+        const c = me.sk && me.sk.c, open = Math.abs(gk.z - cz) > 0.4 ? -Math.sign(gk.z - cz) : rand(m) < 0.5 ? 1 : -1, out = Math.abs(gk.x - gx) / K;
+        const k = c === 'pw' ? 'B3r' : c === 'fi' ? 'B3d' : c === 'ch' && out > 2 ? 'B3u' : c === 'ld' ? 'B3' : out > 4.5 ? 'B3u' : dg > 21 ? 'B3r' : dzg > 5 && dg > 9 ? 'B3d' : 'B3';
+        inp.mx = m.mx = 0; inp.mz = m.mz = open; inp.acts.push(k + ':' + ((35 + rand(m) * 35) | 0)); m.cool = 24; return;
+      }
+      // out wide near the line: cross when somebody is in there
+      const box = P.filter((p) => p.team === t && p !== me && Math.abs(gx - p.x) < 16 * K && Math.abs(p.z - cz) < 13 * K).length;
+      if (dxg < 18 && dzg > 14 && box > 0) { inp.mx = m.mx = d0 * 0.4; inp.mz = m.mz = 0; inp.acts.push(rand(m) < 0.65 ? 'B1u:10' : 'B1l:10'); m.cool = 24; return; }
+      // the best pass
+      let line = -1, last = -1; for (const o of foes) { const q = u(o.x); if (q > last) { line = last; last = q; } else if (q > line) line = q; } line = Math.max(line, u(me.x), L / 2);
+      const here = worth(me.x, me.z) + 0.35 * u(me.x) / L; let best = null, bs = 0;
+      for (let i = 1; i < 11; i++) {
+        const p = P[t * 11 + i]; if (p === me || p.st !== 0 || u(p.x) > line + 0.3) continue;
+        const dx = p.x - me.x, dz = p.z - me.z, d = hyp(dx, dz); if (d < 6 || d > 38 * K) continue;
+        let lane = 9; for (const o of foes) { const ox = o.x - me.x, oz = o.z - me.z, al = (ox * dx + oz * dz) / d; if (al > 1 && al < d + 1) lane = Math.min(lane, Math.abs(ox * dz - oz * dx) / d - al * 0.03); }
+        if (lane < 2.2) continue;
+        const room = Math.min(near(p.x, p.z), 9), ahead = near(p.x + d0 * 9, p.z), s = worth(p.x, p.z) + 0.35 * u(p.x) / L + room * 0.012 + Math.min(lane, 5) * 0.012 - here;
+        if (s > bs) { bs = s; best = { dx: dx / d, dz: dz / d, d, run: ahead > 7 && u(p.x) > L * 0.45 }; }
+      }
+      const need = nd < 2.6 ? -1 : nd < 4.5 ? 0.09 : 0.16;
+      if (best && bs > need && rand(m) < (nd < 3 ? 0.85 : 0.3)) { inp.mx = m.mx = best.dx; inp.mz = m.mz = best.dz; inp.acts.push((best.run ? 'B2' : 'B1') + ':' + (best.d > 26 * K ? 40 : best.d > 18 * K ? 15 : 0)); m.cool = 18; return; }
+      if (nd < 2.9 && me.cdS <= 0 && rand(m) < 0.6) { inp.acts.push('S'); inp.mx = m.mx; inp.mz = m.mz; m.cool = 10; return; }
+    }
+    // dribble where there is room, toward goal
+    let bx = d0, bz = 0, bs = -1e9; const tx = gx - d0 * 8 * K - me.x, tz = (cz + clamp(me.z - cz, -8 * K, 8 * K)) - me.z, tn = hyp(tx, tz) || 1;
+    for (let k = 0; k < 16; k++) {
+      const a = k * Math.PI / 8, x = Math.cos(a), z = Math.sin(a), e1 = near(me.x + x * 3, me.z + z * 3), e2 = near(me.x + x * 7, me.z + z * 7), px = me.x + x * 5, pz = me.z + z * 5;
+      const s = (x * tx + z * tz) / tn * 1.25 - Math.max(0, 3.4 - e1) * 0.75 - Math.max(0, 4.5 - e2) * 0.22 + (x * m.mx + z * m.mz) * 0.18 - (pz < 1.5 || pz > Wd - 1.5 || px < 1 || px > L - 1 ? 3 : 0);
+      if (s > bs) { bs = s; bx = x; bz = z; }
+    }
+    inp.mx = m.mx = bx; inp.mz = m.mz = bz; inp.spr = near(me.x + bx * 5, me.z + bz * 5) > 3.2;
+    return;
+  }
+  if (own && own.team !== t) {
+    const ogx = t === 0 ? 0 : L, d = hyp(own.x - me.x, own.z - me.z), goalSide = Math.abs(me.x - ogx) < Math.abs(own.x - ogx) + 1;
+    inp.prs = Math.abs(own.x - ogx) < 75 * K;
+    if (d > 3.2 || !goalSide) inp.spr = true;                            // sprint without the stick runs him down by itself
+    else { const dx = own.x + (ogx - own.x) * 0.02 - me.x, dz = own.z - me.z, n = hyp(dx, dz) || 1; inp.mx = dx / n; inp.mz = dz / n; }
+    if (m.cool <= 0) {
+      if (d < 3.0 && me.cdT <= 0 && own.imT <= 0 && own.st !== 3) { const c = me.sk && me.sk.c, inB = Math.abs(own.x - ogx) < 17 * K && Math.abs(own.z - cz) < 21 * K; inp.acts.push(c === 'sl' && !inB ? 'D3' : c === 'br' && !inB ? 'Sl' : 'S'); m.cool = 14 + rand(m) * 14; }
+      else if (d > 9 * K || (!goalSide && d > 4 * K)) { inp.acts.push('D1'); m.cool = 35; }
+    }
+    return;
+  }
+  if (!own) inp.spr = !(b.fl && b.fl.team === t);                        // win the loose ball, cut out the pass
 }

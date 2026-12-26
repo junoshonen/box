@@ -230,3 +230,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .hau { transform: translateY(calc(var(--q) * -1)); } .had { transform: translateY(var(--q)) rotate(180deg); } .hal { transform: translateX(calc(var(--q) * -1)) rotate(-90deg); } .har { transform: translateX(var(--q)) rotate(90deg); }
 .htlist { display: grid; gap: calc(var(--u) * .8); min-height: calc(var(--u) * 15); align-content: end; } .htlist div { display: grid; grid-template-columns: calc(var(--u) * 7.8) 1fr; gap: calc(var(--u) * 1.4); align-items: baseline; font-size: calc(var(--u) * 3.4); line-height: 1.25; } .htlist b { color: var(--c); font-weight: 800; } .htlist span { font-weight: 600; }
 .httips { display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--u) * 1) calc(var(--u) * 4); font-size: calc(var(--u) * 3.5); font-weight: 600; color: #ccd4e2; }
+
+/* practice levels */
+.solobox { position: relative; } .levels { position: absolute; left: 0; right: 0; bottom: calc(100% + var(--u) * 1.6); display: grid; gap: calc(var(--u) * 1.2); } .levels.hidden { display: none; } .levels .wh { justify-content: center; padding: 0; background: rgba(10, 14, 22, .94); } .solobox > .wh { width: 100%; }

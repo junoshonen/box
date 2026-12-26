@@ -1,12 +1,13 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=17';
-import { initHowto } from './howto.js?v=17';
-import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=17';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=17';
-import * as sim from './sim.js?v=17';
-import { makeBot, botInput } from './bot.js?v=17';
-import { View } from './render.js?v=17';
-import { Pad } from './input.js?v=17';
-import { Net } from './net.js?v=17';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=18';
+import { initHowto } from './howto.js?v=18';
+import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=18';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=18';
+import { PLAY_GROUP } from './skills.js?v=18';
+import * as sim from './sim.js?v=18';
+import { makeBot, botInput } from './bot.js?v=18';
+import { View } from './render.js?v=18';
+import { Pad } from './input.js?v=18';
+import { Net } from './net.js?v=18';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -43,7 +44,15 @@ const cleanTeam = (l) => ({
   f: FORMATION_NAMES.includes(l && l.f) ? l.f : '4-4-2',
   m: Array.from({ length: 11 }, (_, i) => (l && Array.isArray(l.m) && DB.byId.has(l.m[i]) ? l.m[i] : 1)),
 });
-const randomTeam = () => ({ n: '연습 상대', f: FORMATION_NAMES[(Math.random() * FORMATION_NAMES.length) | 0], m: Array.from({ length: 11 }, () => DB.mons[(Math.random() * DB.mons.length) | 0].id) });
+// The practice opponent: better Pokémon at a higher level, and on hard everybody's skill suits his position.
+const LV = [[0, 420], [400, 520], [490, 999]], FITS = { GK: [4], DF: [3], MF: [1, 2], FW: [0, 2] };
+function randomTeam(lv) {
+  const f = FORMATION_NAMES[(Math.random() * FORMATION_NAMES.length) | 0], pool = DB.mons.filter((m) => { const q = total(m.id); return q >= LV[lv][0] && q <= LV[lv][1]; }), used = new Set();
+  return { n: '연습 상대', f, m: FORMATIONS[f].map((slot) => {
+    let c = pool.filter((m) => !used.has(m.id) && (lv < 2 || (m.sk && FITS[slot.r].includes(PLAY_GROUP(m.sk.c))))); if (!c.length) c = pool;
+    const id = c[(Math.random() * c.length) | 0].id; used.add(id); return id;
+  }) };
+}
 const total = (id) => DB.byId.get(id).s.reduce((a, c) => a + c, 0);
 const aceOf = (t) => t.m.filter(Boolean).reduce((a, c) => (total(c) > total(a) ? c : a), t.m.find(Boolean));
 
@@ -74,11 +83,11 @@ function home() {
   show('home'); lobby('home');
 }
 const editTeam = () => { lob.kind = ''; show('lineup'); drawLineup(); };
-function start(solo) {
+function start(solo, lv = 1) {
   if (!isFull()) { editTeam(); return; }
   myTeam = cleanTeam({ ...getLineup(), n: store.get('pokesoccer.name', '트레이너') });
   goLandscape();
-  if (solo) { startMatch('solo', [myTeam, randomTeam()], (Math.random() * 2 ** 31) | 0); return; }
+  if (solo) { startMatch('solo', [myTeam, randomTeam(lv)], (Math.random() * 2 ** 31) | 0, lv); return; }
   search();
 }
 
@@ -162,11 +171,11 @@ function drawBoard(t, op) {
 }
 
 // ------------------------------------------------------------------ match
-async function startMatch(role, teams, seed) {
+async function startMatch(role, teams, seed, lv = 1) {
   const lite = teams.map((t) => ({ f: t.f, mons: t.m.map(monLite) }));
   const my = role === 'guest' ? 1 : 0, S0 = sim.createMatch(lite, seed);
   const g = G = {
-    role, my, teams, S: role === 'guest' ? null : S0, bot: role === 'solo' ? makeBot(seed) : null,
+    role, my, teams, S: role === 'guest' ? null : S0, bot: role === 'solo' ? makeBot(seed, lv) : null,
     names: lite.map((t) => t.mons.map((m) => m.n)), speeds: lite.flatMap((t) => t.mons.map((m) => sim.speedsOf(m.s))),
     acc: 0, last: performance.now(), snaps: [], offs: [], gin: { mx: 0, mz: 0, spr: false, prs: false }, evq: [], sendAt: 0, lastIn: '',
     pred: { id: -1, x: 0, z: 0, vx: 0, vz: 0, fx: 1, fz: 0 },
@@ -430,7 +439,10 @@ async function boot() {
   initLineup(home);
   $('#nick').addEventListener('change', () => { const n = cleanName($('#nick').value); store.set('pokesoccer.name', n); $('#nick').value = n; });
   initHowto();
-  $('#toteam').onclick = editTeam; $('#play').onclick = () => start(false); $('#solo').onclick = () => start(true);
+  $('#toteam').onclick = editTeam; $('#play').onclick = () => start(false); const lvl = $('#levels'); // practice: pick a level first
+  $('#solo').onclick = () => { if (FAST) { start(true, Number(QS.get('lv') || 1)); return; } if (!isFull()) { editTeam(); return; } lvl.classList.toggle('hidden'); };
+  lvl.querySelectorAll('button').forEach((b, i) => { b.onclick = () => { lvl.classList.add('hidden'); start(true, i); }; });
+  $('#home').addEventListener('pointerdown', (e) => { if (!e.target.closest('#levels, #solo')) lvl.classList.add('hidden'); });
   $('#mcancel').onclick = leave; $('#again').onclick = leave; $('#quit').onclick = leave;
   $('#menu').onclick = () => $('#pause').classList.remove('hidden'); $('#resume').onclick = () => $('#pause').classList.add('hidden');
   $('#skip').onclick = () => { if (G && G.replay) { if (!G.rSkip) { G.rSkip = true; pad.acts.push('K'); } return; } if (!G || !G.intro || G.skipMe) return; G.skipMe = true; if (net) net.send(['skip']); trySkip(); };

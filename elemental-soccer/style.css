@@ -708,8 +708,120 @@ hr {
     0 0 0.8rem #060b1e;
 }
 #big.goal {
-  font-size: 17rem;
+  top: 3rem;
+  line-height: 1.1;
+  font-size: 13rem;
   color: var(--em);
+}
+#big.goal::after {
+  content: attr(data-by);
+  display: block;
+  font-size: 3.6rem;
+  color: #fff;
+}
+#rtab {
+  width: 50rem;
+  margin: 0 0 1.6rem;
+}
+#stats {
+  height: 47rem;
+  margin-bottom: 1.6rem;
+}
+.best {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  width: 62rem;
+  margin: 0 auto;
+  background: var(--pan);
+  padding: 0 2.4rem;
+  height: 10rem;
+}
+.best img {
+  width: 11rem;
+  align-self: end;
+}
+.best div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.6rem;
+  align-items: baseline;
+  flex: 1;
+}
+.best .mut {
+  width: 100%;
+  font-size: 1.9rem;
+}
+.best b {
+  font-size: 3rem;
+}
+.best i {
+  font-style: normal;
+  font-size: 5rem;
+  color: var(--em);
+}
+.rts {
+  display: grid;
+  grid-template-columns: 58rem 58rem;
+  gap: 4rem;
+}
+.rt {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  height: 2.95rem;
+  border-bottom: 0.1rem solid var(--ln);
+}
+.rp {
+  width: 5.6rem;
+}
+.rt em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 1.8rem;
+  color: var(--mut);
+}
+.rt i.n {
+  width: 5rem;
+  text-align: right;
+  font-style: normal;
+  font-size: 2.4rem;
+}
+.smap {
+  display: block;
+  height: 42rem;
+  margin: 0 auto;
+}
+.skey {
+  display: flex;
+  justify-content: center;
+  gap: 3rem;
+  margin-top: 1rem;
+  font-size: 2rem;
+}
+.skey span {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.skey i {
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  background: #cfdbf7;
+}
+.skey .k-goal {
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 0.35rem solid #fff;
+  background: #7f90bb;
+}
+.skey .k-block {
+  border-radius: 0;
+}
+.skey .k-miss {
+  background: none;
+  border: 0.35rem solid #cfdbf7;
 }
 .ct {
   display: flex;
@@ -736,7 +848,7 @@ hr {
 }
 table {
   border-collapse: collapse;
-  margin: 1rem 0 2.4rem;
+  margin: 1rem auto 2.4rem;
 }
 td,
 th {

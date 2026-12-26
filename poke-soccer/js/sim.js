@@ -1,6 +1,6 @@
 // Match simulation. Pure logic (no DOM): the host runs it, and tests run it headless.
 // Team 0 attacks toward +x (its goal is at x=0), team 1 attacks toward -x.
-import { FORMATIONS } from './formations.js?v=12';
+import { FORMATIONS } from './formations.js?v=13';
 
 // The pitch is K times a real one in every direction (goals and boxes too). Players, their speed and their reach are not scaled,
 // so K is how much room there is around each player.
@@ -199,7 +199,7 @@ function laneBlock(S, p, t) {
     const o = S.players[(1 - p.team) * 11 + i];
     if (o.st === DOWN) continue;
     const ox = o.x - p.x, oz = o.z - p.z, al = (ox * dx + oz * dz) / d, pe = Math.abs(ox * dz - oz * dx) / d;
-    if (al > 1 && al < d - 0.5 && pe < 2.2) w += 1 - pe / 2.2;
+    if (al > 1 && al < d - 0.5 && pe < 3) w += 1 - pe / 3;
   }
   return Math.min(1, w);
 }
@@ -772,6 +772,21 @@ function shouldAssist(S, p) {
   return true;                                                  // loose ball: go and get it
 }
 
+// Where to step in front of an opponent's ground pass that is about to go by, or null when it is out of reach.
+function cutPoint(S, p, inp, m) {
+  const b = S.ball, fl = b.fl;
+  if (!fl || fl.team === p.team || fl.air || fl.k === 'shot' || fl.k === 'clear' || p.role === 'GK' || fl.rolled[p.id] === 1) return null;
+  const v = hyp(b.vx, b.vz); if (v < 4) return null;
+  const ux = b.vx / v, uz = b.vz / v, rx = p.x - b.x, rz = p.z - b.z, al = rx * ux + rz * uz, pe = hyp(rx - ux * al, rz - uz * al);
+  if (al < 0.5 || pe > 4.5) return null;
+  if (al > hyp(fl.tp.x - b.x, fl.tp.z - b.z) + 2) return null;           // it stops before it gets to him
+  const lead = Math.min(6, pe * 0.5), t = (al + lead) / v, x = b.x + ux * (al + lead), z = b.z + uz * (al + lead);
+  if (Math.max(0, pe - CUT_ME * 0.8) > p.spr * Math.max(0, t - 0.12)) return null;      // too far away to get there in time
+  if (m > 0.5 && pe > 0.8 && (inp.mx * (x - p.x) + inp.mz * (z - p.z)) / (m * (hyp(x - p.x, z - p.z) || 1)) < -0.5) return null;      // the stick clearly says no
+  if (!fl.need) fl.need = {}; if (!(fl.need[p.id] >= pe)) fl.need[p.id] = pe;       // how far he has to come for it
+  return [clamp(x, 0.5, L - 0.5), clamp(z, 0.5, Wd - 0.5)];
+}
+
 function movePlayers(S, dt) {
   const b = S.ball, P = S.players;
   for (const p of P) {
@@ -787,11 +802,13 @@ function movePlayers(S, dt) {
       const coming = b.owner < 0 && b.fl && b.fl.team === p.team && b.fl.to === p.id;        // a pass on its way to this player
       // Defending with sprint held: the player goes after the ball by himself, cutting the carrier off rather than trailing him.
       // Pushing the stick the other way hands the steering back.
-      let chase = human && inp.spr && !has && !coming && (own ? own.team !== p.team : !(b.fl && b.fl.team === p.team)), cx = 0, cz = 0;
+      const cut = human && !has && !own ? cutPoint(S, p, inp, m) : null;      // their pass is going by within a step or two: go and get it, sprint held or not
+      let chase = human && (inp.spr || cut) && !has && !coming && (own ? own.team !== p.team : !(b.fl && b.fl.team === p.team)), cx = 0, cz = 0;
       if (chase) {
         if (own) [cx, cz] = meetPoint(p, own.x, own.z, own.vx, own.vz, p.spr * CHASE);
         else if (b.fl && b.fl.k !== 'shot' && b.fl.team !== p.team) { cx = b.fl.tp.x; cz = b.fl.tp.z; }       // their pass: get to where it is going
         else [cx, cz] = meetPoint(p, b.x, b.z, b.vx * 0.8, b.vz * 0.8, p.spr * CHASE);
+        if (cut) [cx, cz] = cut;
         if (m > 0.6) { const dx = cx - p.x, dz = cz - p.z, d = hyp(dx, dz); if (d > 0.5 && (inp.mx * dx + inp.mz * dz) / (m * d) < -0.35) chase = false; }
       }
       if (human && !coming && !chase && (m >= 0.15 || !shouldAssist(S, p))) {
@@ -896,19 +913,29 @@ function aerial(S) {
   else clearBall(S, def);
 }
 
+const CUT_ME = 1.9, CUT_AI = 1.1;
 function groundContact(S) {
   const b = S.ball, fl = b.fl;
-  const p = nearestToBall(S, 1.3, (q) => !fl.rolled[q.id]);
-  if (!p) return;
-  if (p.team === fl.team || p.role === 'GK' || (fl.k !== 'pass' && fl.k !== 'through') || fl.bounced) { control(S, p); return; }
-  // an opponent in the passing lane tries to cut it out
-  fl.rolled[p.id] = 1;
-  const kicker = S.players[fl.by];
-  const base = (fl.k === 'pass' ? 0.80 : 0.72) + (fl.hard ? 0.08 : 0);
-  if (rnd(S) < duelP(base, typeMult(kicker.aty[A_PASS], p.types), kicker.pas, p.blk)) { p.cdT = Math.max(p.cdT, 0.3); return; }
-  S.stats.ints[p.team]++;
-  S.ev.push(['i', p.id, p.types[0]]);
-  control(S, p);
+  const cut = (fl.k === 'pass' || fl.k === 'through') && !fl.bounced;
+  // Opponents in the passing lane: each one gets a try at the moment the ball is closest to him. The nearer it comes to his body the
+  // surer he is to take it, and the player under the thumb reaches further than the rest.
+  if (cut) for (let i = 1; i < 11; i++) {
+    const p = S.players[(1 - fl.team) * 11 + i];
+    if (p.st !== OK || fl.rolled[p.id] === 1 || b.y > 1.3) continue;
+    const dx = p.x - b.x, dz = p.z - b.z, d = hyp(dx, dz), mine = p.id === S.ctrl[p.team], reach = mine ? CUT_ME : CUT_AI;
+    if (dx * b.vx + dz * b.vz > 0 && d > 0.5) { fl.rolled[p.id] = 2; continue; }              // still on its way to him
+    if (fl.rolled[p.id] !== 2 || d > reach) continue;                                            // never came by, or out of reach
+    fl.rolled[p.id] = 1;
+    const kicker = S.players[fl.by], far = clamp((Math.max(d, mine && fl.need ? fl.need[p.id] || 0 : 0) - 0.8) / (mine ? 3.4 : reach - 0.8), 0, 1);
+    const base = (mine ? 0.16 + 0.42 * far : 0.55 + 0.20 * far) + (fl.hard ? 0.10 : 0) + (fl.t < 0.12 ? 0.22 : 0);       // the chance that the pass gets through
+    if (rnd(S) < duelP(base, typeMult(kicker.aty[A_PASS], p.types), kicker.pas, p.blk)) { p.cdT = Math.max(p.cdT, 0.3); continue; }
+    S.stats.ints[p.team]++;
+    S.ev.push(['i', p.id, p.types[0]]);
+    control(S, p);
+    return;
+  }
+  const p = nearestToBall(S, 1.3, (q) => !cut || q.team === fl.team || q.role === 'GK');
+  if (p) control(S, p);
 }
 
 function shotFlight(S) {

@@ -1,6 +1,6 @@
 // Match simulation. Pure logic (no DOM): the host runs it, and tests run it headless.
 // Team 0 attacks toward +x (its goal is at x=0), team 1 attacks toward -x.
-import { FORMATIONS } from './formations.js?v=31';
+import { FORMATIONS } from './formations.js?v=32';
 
 // The pitch is K times a real one in every direction (goals and boxes too). Players, their speed and their reach are not scaled,
 // so K is how much room there is around each player.
@@ -620,9 +620,10 @@ function autoTackles(S) {
     const asked = q.tkQ > 0, d = hyp(q.x - own.x, q.z - own.z);
     if (!asked) {
       const db = hyp(q.x - b.x, q.z - b.z), at = q.role === 'GK' ? db < 1.5 : d < RING * 2 && db < 1.45 && db < d;
+      const into = q.role !== 'GK' && db < 1.0 && d < 1.8 && d > 0.1 && ((q.x - own.x) * own.vx + (q.z - own.z) * own.vz) / d > 4;      // the carrier runs straight into him
       if (!at) { q.ctT = Math.max(0, q.ctT - 1 / 60); continue; }
       if (own.wk || own.skT > 0 || charging(S, own)) continue;
-      q.ctT += 1 / 60; if (q.ctT < (q.role === 'GK' ? 0.12 : q.id === S.ctrl[q.team] ? 0.35 : 0.6)) continue;
+      q.ctT += 1 / 60; if (q.ctT < (q.role === 'GK' ? 0.12 : into ? 0.05 : q.id === S.ctrl[q.team] ? 0.35 : 0.6)) continue;
     }
     if (d < (asked ? LUNGE : RING * 2)) { q.tkQ = 0; standTackle(S, q, own, q.role === 'GK' ? 'gk' : asked ? 'lunge' : 'auto'); }
   }

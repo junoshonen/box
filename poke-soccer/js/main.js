@@ -1,16 +1,16 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=25';
-import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=25';
-import * as snd from './sound.js?v=25';
-import { initHowto } from './howto.js?v=25';
-import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=25';
-import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=25';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=25';
-import { PLAY_GROUP } from './skills.js?v=25';
-import * as sim from './sim.js?v=25';
-import { makeBot, botInput } from './bot.js?v=25';
-import { View } from './render.js?v=25';
-import { Pad } from './input.js?v=25';
-import { Net, newCode } from './net.js?v=25';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=26';
+import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=26';
+import * as snd from './sound.js?v=26';
+import { initHowto } from './howto.js?v=26';
+import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=26';
+import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=26';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=26';
+import { PLAY_GROUP } from './skills.js?v=26';
+import * as sim from './sim.js?v=26';
+import { makeBot, botInput } from './bot.js?v=26';
+import { View } from './render.js?v=26';
+import { Pad } from './input.js?v=26';
+import { Net, newCode } from './net.js?v=26';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -184,7 +184,7 @@ function onNet(m) {
   else if (m[0] === 'skip') { G.skipOp = true; trySkip(); }
   else if (m[0] === 'bye') { if (!G.over) finish('상대가 나갔습니다'); }
   else if (m[0] === 'i' && G.S) { G.lastNet = performance.now();
-    const g = G.gin; g.mx = +m[1] || 0; g.mz = +m[2] || 0; g.spr = (m[3] & 1) !== 0; g.prs = (m[3] & 2) !== 0; g.chg = (m[3] & 4) !== 0; g.sh = (m[3] & 8) !== 0;
+    const g = G.gin; g.mx = +m[1] || 0; g.mz = +m[2] || 0; g.spr = (m[3] & 1) !== 0; g.prs = (m[3] & 2) !== 0; g.chg = (m[3] & 4) !== 0; g.sh = (m[3] & 8) !== 0; g.gk = (m[3] & 16) !== 0;
     if (Array.isArray(m[4])) for (const a of m[4]) if (typeof a === 'string' && a.length < 12 && G.S.inp[1].acts.length < 8) G.S.inp[1].acts.push(a);
   } else if (m[0] === 's' && !G.S) {
     G.lastNet = performance.now();
@@ -329,9 +329,9 @@ function hostFrame(dt, r) {
   while (G.acc >= sim.DT && n < 6) {
     G.acc -= sim.DT; n++;
     const a = S.inp[G.my], f = (G.my === 1) !== (S.side === 1) ? -1 : 1;      // after half time the picture is turned round, and the stick with it
-    a.mx = r.mx * f; a.mz = r.mz * f; a.spr = r.spr; a.prs = r.prs; a.chg = r.chg; a.sh = r.sh;
+    a.mx = r.mx * f; a.mz = r.mz * f; a.spr = r.spr; a.prs = r.prs; a.chg = r.chg; a.sh = r.sh; a.gk = r.gk;
     if (G.bot) botInput(S, 1, G.bot);
-    else { const g = G.gin, o = S.inp[1]; o.mx = g.mx; o.mz = g.mz; o.spr = g.spr; o.prs = g.prs; o.chg = g.chg; o.sh = g.sh; }
+    else { const g = G.gin, o = S.inp[1]; o.mx = g.mx; o.mz = g.mz; o.spr = g.spr; o.prs = g.prs; o.chg = g.chg; o.sh = g.sh; o.gk = !!g.gk; }
     sim.step(S);
     for (const e of S.ev) { onEvent(e); G.evq.push(e); }
     S.ev.length = 0;
@@ -348,7 +348,7 @@ const shortStats = (S) => { const s = S.stats; return ['shots', 'onT', 'poss', '
 
 function guestFrame(now, dt, r) {
   // send what I am doing (my view is turned round, so flip it back)
-  const f = G.vs.flip ? -1 : 1, mx = f * Math.round(r.mx * 100) / 100, mz = f * Math.round(r.mz * 100) / 100, fl = (r.spr ? 1 : 0) | (r.prs ? 2 : 0) | (r.chg ? 4 : 0) | (r.sh ? 8 : 0), key = mx + ',' + mz + ',' + fl;
+  const f = G.vs.flip ? -1 : 1, mx = f * Math.round(r.mx * 100) / 100, mz = f * Math.round(r.mz * 100) / 100, fl = (r.spr ? 1 : 0) | (r.prs ? 2 : 0) | (r.chg ? 4 : 0) | (r.sh ? 8 : 0) | (r.gk ? 16 : 0), key = mx + ',' + mz + ',' + fl;
   if (r.acts.some((a) => a[0] === 'B')) G.kickT = now + 120;
   if (r.acts.length || key !== G.lastIn || now > G.sendAt) { net.send(['i', mx, mz, fl, r.acts]); G.lastIn = key; G.sendAt = now + 50; }
   const sn = G.snaps, vs = G.vs;

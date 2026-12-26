@@ -1,6 +1,6 @@
 // Match simulation. Pure logic (no DOM): the host runs it, and tests run it headless.
 // Team 0 attacks toward +x (its goal is at x=0), team 1 attacks toward -x.
-import { FORMATIONS } from './formations.js?v=25';
+import { FORMATIONS } from './formations.js?v=26';
 
 // The pitch is K times a real one in every direction (goals and boxes too). Players, their speed and their reach are not scaled,
 // so K is how much room there is around each player.
@@ -84,7 +84,7 @@ function mkPlayer(id, team, i, slot, mon) {
   };
 }
 
-export const blankInput = () => ({ mx: 0, mz: 0, spr: false, prs: false, chg: false, sh: false, acts: [] });      // chg: a kick button is being held down, sh: it is the shot
+export const blankInput = () => ({ mx: 0, mz: 0, spr: false, prs: false, gk: false, chg: false, sh: false, acts: [] });      // chg: a kick button is being held down, sh: it is the shot
 
 // teams: [{ f: '4-4-2', mons: [{id,t,s,ht} x11] }, ...]
 export function createMatch(teams, seed = 1) {
@@ -155,7 +155,8 @@ function control(S, p) {
     fire(S, p, 'ft'); p.imT = 1.1; p.qsT = 0.45; const o = nearestOpp(S, p);
     if (o.p && o.d < 3.4 && o.p.st === OK && rnd(S) < duelP(0.5, skMul(p, 'ft', o.p), p.dri, o.p.tac)) { o.p.st = DOWN; o.p.stT = 0.5; o.p.cdT = 0.9; }
   }
-  if (p.role === 'GK') { p.st = HOLD; p.stT = 0.9; p.vx = p.vz = 0; }
+  if (p.role === 'GK') { p.st = HOLD; p.stT = inBox(p.team, p.x, p.z) ? 0.9 : 0.15;      // outside his box he may not pick it up: he plays it straight away
+    p.vx = p.vz = 0; }
   else {
     S.ctrl[p.team] = p.id;
     const inp = S.inp[p.team], m = hyp(inp.mx, inp.mz);
@@ -889,6 +890,10 @@ function gkAI(S, gk) {
       if (!nearer) { tx = px; tz = pz; run = true; }
     }
   }
+  if (S.inp[t].gk && !(own && own.team === t) && !(b.fl && b.fl.k === 'shot') && Math.abs(b.x - gx) < 45 * K) { // called out by hand: straight at the ball, as far as a good way out of the box
+    [tx, tz] = own ? meetPoint(gk, own.x, own.z, own.vx, own.vz, gk.spr) : meetPoint(gk, b.x, b.z, b.vx * 0.8, b.vz * 0.8, gk.spr);
+    tx = gx + d0 * Math.min(32 * K, Math.max(1, (tx - gx) * d0)); run = true;
+  }
   gk.tx = tx; gk.tz = tz; gk.run = run;
 }
 
@@ -1193,7 +1198,7 @@ function stepBall(S, dt) {
     const off = o.st === HOLD ? 0.45 : 0.62 + (o.bigT > 0 ? 1.7 : fast ? 0.95 : 0.35) * f * Math.min(1, v / 4);
     const tk = Math.min(1, 16 * dt); o.bhx += (o.fx - o.bhx) * tk; o.bhz += (o.fz - o.bhz) * tk; const bn = hyp(o.bhx, o.bhz) || 1;
     b.x += (o.x + o.bhx / bn * off - b.x) * 0.55; b.z += (o.z + o.bhz / bn * off - b.z) * 0.55;
-    b.y = o.st === HOLD ? 1.0 : 0; b.vx = o.vx; b.vz = o.vz; b.vy = 0;
+    b.y = o.st === HOLD && inBox(o.team, o.x, o.z) ? 1.0 : 0; b.vx = o.vx; b.vz = o.vz; b.vy = 0;
     return;
   }
   b.vy -= G * dt;

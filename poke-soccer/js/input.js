@@ -14,7 +14,7 @@ const SW = {
     b2: { u: ['B2u', '로빙\n스루'], d: ['B2d!', '침투\n지시'] },
     b3: { u: ['B3u', '칩 슛'], r: ['B3r', '파워 슛'], d: ['B3d', '감아차기'], l: ['B3l!', '페이크'] },
     bS: { u: ['Su!', '개인기'], d: ['Sd!', '개인기'], l: ['Sl!', '개인기'], r: ['Sr!', '개인기'] } },
-  def: { b1: {}, b2: {}, b3: {}, bS: { l: ['Sl!', '강한\n태클'] } },
+  def: { b1: {}, b2: { d: ['GK', '키퍼\n나오기'] }, b3: {}, bS: { l: ['Sl!', '강한\n태클'] } },
   fk: { b1: { u: ['B1u', '띄우기'], l: ['B1l', '드리븐\n패스'], r: ['B1r', '드리븐\n띄우기'] }, b2: { u: ['B2u', '로빙\n스루'] }, b3: { u: ['B3u', '칩 슛'], r: ['B3r', '파워 슛'], d: ['B3d', '감아차기'] }, bS: {} },
   ck: { b1: {}, b2: {}, b3: { r: ['B3r', '낮고\n빠르게'] }, bS: {} }, ti: { b1: {}, b2: {}, b3: {}, bS: {} },
   pk: { b1: {}, b2: {}, b3: { u: ['B3u', '칩 슛'], r: ['B3r', '파워 슛'], d: ['B3d', '감아차기'] }, bS: {} }, pkd: { b1: {}, b2: {}, b3: {}, bS: {} },
@@ -110,7 +110,7 @@ export class Pad {
     this.held.delete(e.pointerId);
     const el = this.el[h.k], now = when(e); el.classList.remove('down', 'u', 'd', 'l', 'r');
     if (h.k === 'bS') { if (!h.done && now - h.t0 < TAP_MS && e.type === 'pointerup' && (h.mode === 'atk' || h.mode === 'def')) this.acts.push('S'); else this.sprOff = performance.now() + 220; }
-    if (h.k === 'b2' && h.mode === 'def' && this.mode === 'def' && !h.was && e.type === 'pointerup' && now - h.t0 < 350) this.lprs = true;
+    if (h.k === 'b2' && h.mode === 'def' && this.mode === 'def' && !h.was && !h.dir && e.type === 'pointerup' && now - h.t0 < 350) this.lprs = true;
     const mine = this.ch && this.ch.h === h; if (mine) this.ch = null;
     if (!h.fired && mine && e.type === 'pointerup' && KICKS.has(this.mode)) this.kick(h.k, h.dir ? SW[h.mode][h.k][h.dir][0] : 'B' + h.k[1], h.t0, now);
     this.paint();
@@ -125,7 +125,7 @@ export class Pad {
 
   // Keyboard: arrows move · S pass · A cross · W through · D shoot · E sprint · Shift + arrow skill (penalty: keeper dives) · S while A or D is down: fake
   // held with a kick: Z finesse shot / driven pass / low cross, Q chip / lobbed through / pass and go, C power shot; Q alone (a tap) sends a run
-  // defence: S switch · Space tackle (held: hard tackle) · A slide · Q press while held
+  // defence: S switch · Space tackle (held: hard tackle) · A slide · Q press while held · W keeper comes out while held
   key(e, down) {
     if (e.target && e.target.tagName === 'INPUT') return;
     const c = e.code, m = this.mode, ARROW = c.startsWith('Arrow'), SHIFT = c === 'ShiftLeft' || c === 'ShiftRight';
@@ -183,10 +183,10 @@ export class Pad {
     if (kx && kz) { kd.x = kx; kd.z = kz; kd.t = now; } else if ((kx || kz) && now - kd.t < 130 && (kx === kd.x || kz === kd.z)) { ax = kd.x; az = kd.z; }
     if (ax || az) { const n = Math.hypot(ax, az); mx = ax / n; mz = az / n; }
     if (this.spAt && this.mode !== 'def') this.spAt = 0; if (this.spAt && now - this.spAt > HARD_MS) { this.spAt = 0; this.acts.push('Sl'); }
-    let spr = k.has('KeyE'), prs = this.lprs || (this.mode === 'def' && k.has('KeyQ'));
-    for (const h of this.held.values()) { if (h.k === 'bS' && now - h.t0 > HOLD_MS) spr = true; if (h.k === 'b2' && this.mode === 'def') prs = true; }
+    let spr = k.has('KeyE'), prs = this.lprs || (this.mode === 'def' && k.has('KeyQ')), gk = this.mode === 'def' && k.has('KeyW');      // gk: the keeper comes out for as long as it is held
+    for (const h of this.held.values()) { if (h.k === 'bS' && now - h.t0 > HOLD_MS) spr = true; if (h.k === 'b2' && this.mode === 'def') { if (h.dir === 'd') gk = true; else prs = true; } }
     if (!spr && this.ch && now < this.sprOff) spr = true;               // moving the thumb from sprint to a kick does not slam the brakes on
     const acts = this.acts; this.acts = [];
-    return { mx, mz, spr, prs, chg: !!this.ch, sh: !!this.ch && this.ch.name === 'b3' && !this.clear && this.mode !== 'ck', acts };
+    return { mx, mz, spr, prs, gk, chg: !!this.ch, sh: !!this.ch && this.ch.name === 'b3' && !this.clear && this.mode !== 'ck', acts };
   }
 }

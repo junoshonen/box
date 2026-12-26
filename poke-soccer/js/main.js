@@ -1,11 +1,11 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=9';
-import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=9';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=9';
-import * as sim from './sim.js?v=9';
-import { makeBot, botInput } from './bot.js?v=9';
-import { View } from './render.js?v=9';
-import { Pad } from './input.js?v=9';
-import { Net } from './net.js?v=9';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=10';
+import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=10';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=10';
+import * as sim from './sim.js?v=10';
+import { makeBot, botInput } from './bot.js?v=10';
+import { View } from './render.js?v=10';
+import { Pad } from './input.js?v=10';
+import { Net } from './net.js?v=10';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -168,7 +168,7 @@ async function startMatch(role, teams, seed) {
     names: lite.map((t) => t.mons.map((m) => m.n)), speeds: lite.flatMap((t) => t.mons.map((m) => sim.speedsOf(m.s))),
     acc: 0, last: performance.now(), snaps: [], offs: [], gin: { mx: 0, mz: 0, spr: false, prs: false }, evq: [], sendAt: 0, lastIn: '',
     pred: { id: -1, x: 0, z: 0, vx: 0, vz: 0, fx: 1, fz: 0 },
-    vs: { bx: sim.L / 2, by: 0, bz: sim.Wd / 2, owner: -1, ctrl: -1, opc: -1, fx: 0, aim: null, cele: -1, px: new Float32Array(22), pz: new Float32Array(22), pf: new Uint16Array(22) },
+    vs: { bx: sim.L / 2, by: 0, bz: sim.Wd / 2, owner: -1, ctrl: -1, opc: -1, press: -1, fx: 0, aim: null, cele: -1, px: new Float32Array(22), pz: new Float32Array(22), pf: new Uint16Array(22) },
     time: sim.MATCH_SECONDS, phase: 0, cd: 3, score: [0, 0], lastTeam: my, over: false, endAt: 0, ready: false, lastNet: performance.now() + 60000, scorer: -1, goalAt: 0, stats: null, kicker: -1,
     intro: true, skipped: false, skipMe: false, skipOp: false, wake: null, scene: null, mode: '',
     skip() { this.skipped = true; if (this.wake) this.wake(); },
@@ -313,9 +313,10 @@ function hud(now) {
   // names and the gauge belong to the feet, the marker floats over the head
   const inPlay = G.phase === 1 || G.phase === 0 || G.phase === 3, me = vs.ctrl, fm = me >= 0 && inPlay ? view.footOf(me) : null, fo = vs.opc >= 0 && inPlay ? view.footOf(vs.opc) : null;
   put('#tag', fm ? view.headOf(me) : null);
+  put('#tag2', vs.press >= 0 && inPlay && view.footOf(vs.press) ? view.headOf(vs.press) : null);          // the team-mate who is pressing for me
   const ga = pad.gauge(now); if (ga && ga.live) G.kicker = me; const gf = ga && G.kicker >= 0 && inPlay ? view.footOf(G.kicker) : null;
   flag('#gauge', 'on', !!gf);
-  if (gf) { put('#gauge', gf, '-50%', '0'); $('#gauge').firstChild.style.clipPath = `inset(0 ${(100 - ga.v * 100).toFixed(1)}% 0 0)`; }
+  if (gf) { put('#gauge', gf, '-50%', '0'); const st = $('#gauge').firstChild.style; st.clipPath = `inset(0 ${(100 - ga.v * 100).toFixed(1)}% 0 0)`; st.background = ga.v < 0.2 ? '#4fe02a' : ga.v < 0.52 ? '#b4f02a' : ga.v < 0.66 ? '#f2e01f' : ga.v < 0.8 ? '#f6a51c' : ga.v < 0.92 ? '#ff6a1c' : '#ff2f24'; }
   if (fm) { text('#tagname', G.names[(me / 11) | 0][me % 11]); if (gf && G.kicker === me) fm.y += view.h * 0.026; }
   if (fo) text('#opname', G.names[(vs.opc / 11) | 0][vs.opc % 11]);
   put('#tagname', fm, '-50%', '0'); put('#opname', fo, '-50%', '0');
@@ -324,6 +325,11 @@ function hud(now) {
   const mineX = my === 1 ? sim.L - vs.bx : vs.bx;
   let mode = 'none'; if (G.phase === 0) { if (G.cd === -1 - my) mode = 'ko'; } else if (G.phase === 1) mode = G.lastTeam === my ? 'atk' : 'def';
   pad.setMode(mode, mode === 'atk' && mineX < sim.L / 2);
+  // the press button is on: show who is closing the ball down
+  vs.press = -1;
+  if (mode === 'def' && G.prs && vs.owner >= 0 && ((vs.owner / 11) | 0) !== my) {
+    let bd = 1e9; for (let i = 1; i < 11; i++) { const q = my * 11 + i, d = Math.hypot(vs.px[q] - vs.px[vs.owner], vs.pz[q] - vs.pz[vs.owner]); if (q !== vs.ctrl && (vs.pf[q] & 7) === 0 && d < bd) { bd = d; vs.press = q; } }
+  }
   drawMini();
 }
 
@@ -333,7 +339,7 @@ function frame(now) {
   if (!G.ready) return;
   const dt = Math.min(0.1, (now - G.last) / 1000); G.last = now;
   if (G.intro) { const s = G.scene; if (s) view.intro(s.k, s.side, Math.min(1, (now - s.t0) / s.ms), now, dt); return; }
-  const r = pad.read();
+  const r = pad.read(); G.prs = r.prs;
   G.vs.aim = r;
   if (G.S) hostFrame(dt, r); else guestFrame(now, dt, r);
   hud(now);

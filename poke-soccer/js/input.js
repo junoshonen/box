@@ -2,10 +2,10 @@
 // A button acts on press, on release or the moment it is swiped, and shows the name of what is about to happen.
 //   attack:  pass (up lofted, left driven, right driven low ball, down pass and go) · through (up lobbed, down send a run)
 //            shoot (up chip, right power, down finesse, left fake; "clear" in our own half) · sprint (tap or swipe = skill, hold = sprint)
-//   defence: switch · press (held: team-mates close down) · slide · sprint (tap = tackle, swipe left = hard tackle, hold = sprint and chase)
+//   defence: switch · press (tap = on until the ball changes hands or tapped again, held = while held) · slide · sprint (tap = tackle, swipe left = hard tackle, hold = sprint and chase)
 // Kicks charge a gauge from the moment they are pressed. A normal tap is the normal strength (0); beyond that it adds up to 100 ("B3:72").
 const $ = (s) => document.querySelector(s);
-const TAP_MS = 240, HOLD_MS = 110, FULL_MS = 540, TAP_PART = 0.44;     // the gauge is full after FULL_MS; the first TAP_PART of it is "just a tap"
+const TAP_MS = 240, HOLD_MS = 110, FULL_MS = 480, TAP_PART = 0.46;     // the gauge is full after FULL_MS; the first TAP_PART of it is "just a tap"
 
 
 const KEYS = ['b1', 'b2', 'b3', 'bS'];
@@ -25,7 +25,7 @@ const when = (e) => { const n = performance.now(); return e.timeStamp > 0 && e.t
 export class Pad {
   constructor(isRot) {
     this.isRot = isRot;                                                 // () => true when the match screen is turned 90° by CSS
-    this.mx = 0; this.mz = 0; this.acts = []; this.keys = new Set(); this.kspr = 0; this.kprs = false;
+    this.mx = 0; this.mz = 0; this.acts = []; this.keys = new Set(); this.kspr = 0; this.kprs = false; this.lprs = false;
     this.held = new Map();                                              // pointer id -> what it is doing on the buttons
     this.ch = null;                                                     // the kick being charged: { name, t0 }
     this.done = null;                                                   // the last released gauge, still shown for a moment: { v, t, shot }
@@ -45,7 +45,7 @@ export class Pad {
     this.setMode('none', false);
   }
   grab(el, e) { try { el.setPointerCapture(e.pointerId); } catch (x) { /* synthetic pointer */ } }
-  reset() { for (const h of this.held.values()) this.el[h.k].classList.remove('down', 'u', 'd', 'l', 'r'); this.held.clear(); this.ch = null; this.keys.clear(); this.kspr = 0; this.kprs = false; this.acts = []; this.mx = this.mz = 0; this.stickId = null; this.showStick(); this.paint(); }
+  reset() { for (const h of this.held.values()) this.el[h.k].classList.remove('down', 'u', 'd', 'l', 'r'); this.held.clear(); this.ch = null; this.keys.clear(); this.kspr = 0; this.kprs = this.lprs = false; this.acts = []; this.mx = this.mz = 0; this.stickId = null; this.showStick(); this.paint(); }
 
   // screen delta -> delta in the (possibly turned) match screen
   loc(dx, dy) { return this.isRot() ? [dy, -dx] : [dx, dy]; }
@@ -79,6 +79,7 @@ export class Pad {
     const h = { k, mode: this.mode, x: e.clientX, y: e.clientY, t0: when(e), dir: '', fired: false };
     this.held.set(e.pointerId, h);
     this.el[k].classList.add('down');
+    if (this.mode === 'def' && k === 'b2') { h.was = this.lprs; this.lprs = false; }
     if (this.mode === 'def') { if (k === 'b1') { this.acts.push('D1'); h.fired = true; } else if (k === 'b3') { this.acts.push('D3'); h.fired = true; } }
     else if (this.mode === 'ko') { this.acts.push('B1'); h.fired = true; }
     else if (this.mode === 'atk' && k !== 'bS') this.ch = { name: k, t0: h.t0, h };
@@ -104,6 +105,7 @@ export class Pad {
     this.held.delete(e.pointerId);
     const el = this.el[h.k], now = when(e); el.classList.remove('down', 'u', 'd', 'l', 'r');
     if (h.k === 'bS') { if (!h.done && now - h.t0 < TAP_MS && e.type === 'pointerup' && (h.mode === 'atk' || h.mode === 'def')) this.acts.push('S'); else this.sprOff = performance.now() + 220; }
+    if (h.k === 'b2' && h.mode === 'def' && this.mode === 'def' && !h.was && e.type === 'pointerup' && now - h.t0 < 350) this.lprs = true;
     const mine = this.ch && this.ch.h === h; if (mine) this.ch = null;
     if (!h.fired && mine && e.type === 'pointerup' && this.mode === 'atk') this.kick(h.k, h.dir ? SW.atk[h.k][h.dir][0] : 'B' + h.k[1], h.t0, now);
     this.paint();
@@ -144,6 +146,7 @@ export class Pad {
   setMode(mode, clear) {
     if (this.mode === mode && this.clear === clear) return;
     if (this.mode !== mode && this.ch) this.ch = null;                  // possession changed: whatever was being charged is off
+    if (this.mode !== mode) this.lprs = false;
     this.mode = mode; this.clear = clear; this.paint();
   }
   paint() {
@@ -154,7 +157,7 @@ export class Pad {
       if (k === 'b3' && this.mode === 'atk' && this.clear) text = '클리어';
       if (h && h.dir && SW[h.mode][k][h.dir]) text = SW[h.mode][k][h.dir][1];
       const sp = el.firstElementChild; if (sp.textContent !== text) sp.textContent = text;
-      el.classList.toggle('gone', !lab[k]);
+      el.classList.toggle('gone', !lab[k]); if (k === 'b2') el.classList.toggle('on', this.lprs);
       el.classList.toggle('small', text.length > 3 && k !== 'bS');
       for (const v of 'udlr') el.classList.toggle('c' + v, !!set[k][v] && !(k === 'b3' && this.clear));
     }
@@ -164,7 +167,7 @@ export class Pad {
     let mx = this.mx, mz = this.mz; const k = this.keys, now = performance.now();
     const kx = (k.has('ArrowRight') || k.has('KeyD') ? 1 : 0) - (k.has('ArrowLeft') || k.has('KeyA') ? 1 : 0), kz = (k.has('ArrowUp') || k.has('KeyW') ? 1 : 0) - (k.has('ArrowDown') || k.has('KeyS') ? 1 : 0);
     if (kx || kz) { const n = Math.hypot(kx, kz); mx = kx / n; mz = kz / n; }
-    let spr = this.kspr > 0 && now - this.kspr > HOLD_MS, prs = this.kprs;
+    let spr = this.kspr > 0 && now - this.kspr > HOLD_MS, prs = this.kprs || this.lprs;
     for (const h of this.held.values()) { if (h.k === 'bS' && now - h.t0 > HOLD_MS) spr = true; if (h.k === 'b2' && this.mode === 'def') prs = true; }
     if (!spr && this.ch && now < this.sprOff) spr = true;               // moving the thumb from sprint to a kick does not slam the brakes on
     const acts = this.acts; this.acts = [];

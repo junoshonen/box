@@ -1,6 +1,6 @@
 // Match simulation. Pure logic (no DOM): the host runs it, and tests run it headless.
 // Team 0 attacks toward +x (its goal is at x=0), team 1 attacks toward -x.
-import { FORMATIONS } from './formations.js?v=9';
+import { FORMATIONS } from './formations.js?v=10';
 
 // The pitch is K times a real one in every direction (goals and boxes too). Players, their speed and their reach are not scaled,
 // so K is how much room there is around each player.
@@ -52,7 +52,7 @@ const gauss = (S) => (rnd(S) + rnd(S) + rnd(S) + rnd(S) - 2) * 1.732;
 // running speeds from the Speed stat (game pace, faster than real life)
 export function speedsOf(s) { const q = clamp((s[5] - 20) / 110, 0, 1); return [6.4 + 1.8 * q, 9.4 + 3.0 * q]; }
 const loftT = (d) => clamp(0.5 + d / 58, 0.8, 2.0);
-const passV = (kind, d) => clamp((kind === 'through' ? 17 : 15) + 0.62 * d, 18, 58);
+const passV = (kind, d) => clamp((kind === 'through' ? 18 : 16) + 0.38 * d, 18, 44);
 
 function mkPlayer(id, team, i, slot, mon) {
   const s = mon.s, sp = speedsOf(s);
@@ -246,7 +246,7 @@ function crossTarget(S, p, inp) {
 function doPass(S, p, kind, inp, pw = 0, style = 0) {
   let ax = inp.mx, az = inp.mz; const m = hyp(ax, az);
   if (m > 0.25) { ax /= m; az /= m; } else { ax = p.fx; az = p.fz; }
-  const d0 = dir(p.team), vm = (1 + 0.35 * pw) * (style === 1 ? 1.4 : style === 2 ? 1.35 : 1);
+  const d0 = dir(p.team), vm = (1 + 0.25 * pw) * (style === 1 ? 1.4 : style === 2 ? 1.35 : 1);
   if (wide(p) && (kind === 'cross' || (kind === 'pass' && style === 1))) { // crossing zone: lofted, low (style 2) or along the ground (style 1)
     const c = crossTarget(S, p, inp);
     if (c) {
@@ -1040,7 +1040,7 @@ export function step(S) {
       p.stT -= dt;
       if (p.stT <= 0) {
         if (p.st === HOLD) { if (b.owner === p.id) gkDistribute(S, p); else p.st = OK; }
-        else if (p.st === SLIDE) { p.st = DOWN; p.stT = p.slHit ? 0.25 : 0.6; }
+        else if (p.st === SLIDE) { p.st = DOWN; p.stT = p.slHit ? 0.45 : 0.9; }
         else p.st = OK;
       }
     }

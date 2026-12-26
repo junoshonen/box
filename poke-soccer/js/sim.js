@@ -1,6 +1,6 @@
 // Match simulation. Pure logic (no DOM): the host runs it, and tests run it headless.
 // Team 0 attacks toward +x (its goal is at x=0), team 1 attacks toward -x.
-import { FORMATIONS } from './formations.js?v=28';
+import { FORMATIONS } from './formations.js?v=29';
 
 // The pitch is K times a real one in every direction (goals and boxes too). Players, their speed and their reach are not scaled,
 // so K is how much room there is around each player.
@@ -1524,10 +1524,12 @@ function stepSet(S, dt) {
     if (s.dive === null) { s.dive = Math.abs(op.mz) > 0.35 ? Math.sign(op.mz) : 0; diveNow(gk, s.dive); }
     doShot(S, tk, sub, a, a.pw, { k: 'pk', side: Math.abs(a.mz) > 0.35 ? Math.sign(a.mz) : 0, dive: s.dive });
     S.ctrl[o] = nearestOutfield(S, o, b.x, b.z, -1);
-  } else if (sub) doShot(S, tk, sub, a, a.pw, { k: 'fk', side: Math.abs(a.mz) > 0.3 ? Math.sign(a.mz) : -Math.sign(gk.z - Wd / 2) || 1 });
+  } else if (sub) doShot(S, tk, sub, a, a.pw, { k: 'fk', side: goalSide(s.ux, s.uz, a.mx, a.mz) || -Math.sign(gk.z - Wd / 2) || 1 });
   else { if (s.type === 'gk') b.free = 3; strike(S, tk, a); if (tk.role === 'GK' && S.ctrl[t] === tk.id) S.ctrl[t] = nearestOutfield(S, t, b.fl ? b.fl.tp.x : b.x, b.fl ? b.fl.tp.z : b.z, -1); }
   S.set = null;
 }
+// Which side of the goal (in z) a stick means that points left or right of the line from the ball to the goal; 0: neither
+export const goalSide = (ux, uz, mx, mz) => { const v = mz * ux - mx * uz; return Math.abs(v) > 0.3 ? Math.sign(v) * Math.sign(ux || 1) : 0; };
 function diveNow(gk, side) { if (!side) return; gk.st = DIVE; gk.stT = 0.95; gk.vz = side * 36; gk.vx = 0; }
 
 // A penalty: where it goes against where the keeper goes.

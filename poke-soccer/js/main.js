@@ -1,17 +1,17 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=28';
-import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=28';
-import { initUpdate } from './update.js?v=28';
-import * as snd from './sound.js?v=28';
-import { initHowto } from './howto.js?v=28';
-import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=28';
-import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=28';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=28';
-import { PLAY_GROUP } from './skills.js?v=28';
-import * as sim from './sim.js?v=28';
-import { makeBot, botInput } from './bot.js?v=28';
-import { View } from './render.js?v=28';
-import { Pad } from './input.js?v=28';
-import { Net, newCode } from './net.js?v=28';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=29';
+import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=29';
+import { initUpdate } from './update.js?v=29';
+import * as snd from './sound.js?v=29';
+import { initHowto } from './howto.js?v=29';
+import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=29';
+import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=29';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=29';
+import { PLAY_GROUP } from './skills.js?v=29';
+import * as sim from './sim.js?v=29';
+import { makeBot, botInput } from './bot.js?v=29';
+import { View } from './render.js?v=29';
+import { Pad } from './input.js?v=29';
+import { Net, newCode } from './net.js?v=29';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -305,6 +305,7 @@ function onEvent(e) {
   if (e[0] === 'm' && Number.isInteger(e[1]) && e[1] >= 0 && e[1] < 22 && DB.moves[e[2]]) { // a skill goes off: its move is named over his head for a moment
     const L3 = G.mv, k = L3.findIndex((q) => q.id === e[1]); const q = k >= 0 ? L3[k] : L3.reduce((a, c) => (c.t < a.t ? c : a)); q.id = e[1]; q.t = performance.now(); q.m = DB.moves[e[2]];
   }
+  if (e[0] === 'k' && G.vs.behind && ['shoot', 'power', 'finesse', 'chip'].includes(e[1])) G.behindTill = performance.now() + 1500;
   if (e[0] === 'f' || e[0] === 'o') { // whistle: what for, who, and the card
     const id = Number.isInteger(e[1]) && e[1] >= 0 && e[1] < 22 ? e[1] : 0, c = e[0] === 'f' ? e[3] : 0;
     G.call = { text: e[0] === 'o' ? '오프사이드' : e[4] ? '페널티킥' : '파울', who: G.names[(id / 11) | 0][id % 11], card: c === 1 ? 'y' : c === 2 ? 'r' : c === 3 ? 'y yr' : '' };
@@ -485,11 +486,14 @@ function hud(now) {
   pad.setMode(mode, mode === 'fk' ? G.set !== 1 : mode === 'atk' && mineX < sim.L / 2);
   // free kicks in range and penalties: a closer camera, and a mark in the goal where the stick is pointing
   vs.target = null; const gx = G.setTeam === 0 ? sim.L : 0;
-  if (mode === 'pk' || mode === 'pkd' || (mode === 'fk' && G.set === 1)) { const z = (vs.aim ? vs.aim.mz : 0) * (vs.flip ? -1 : 1), side = Math.abs(z) > 0.33 ? Math.sign(z) : 0; if (side || mode !== 'fk') vs.target = { x: gx, y: side ? 1.7 : 2.0, z: sim.Wd / 2 + side * (mode === 'fk' ? 2.85 : 2.6) * sim.K }; }
+  if (mode === 'pk' || mode === 'pkd' || (mode === 'fk' && G.set === 1)) { const f = vs.flip ? -1 : 1, ex = gx - vs.bx, ez = mode === 'fk' ? sim.Wd / 2 - vs.bz : 0, en = Math.hypot(ex, ez) || 1, side = vs.aim ? sim.goalSide(ex / en, ez / en, vs.aim.mx * f, vs.aim.mz * f) : 0; if (side || mode !== 'fk') vs.target = { x: gx, y: side ? 1.7 : 2.0, z: sim.Wd / 2 + side * (mode === 'fk' ? 2.85 : 2.6) * sim.K }; }
   if (mode === 'ck') { const q = sim.ckSpot(G.setTeam, vs.bz, sim.ckZone(vs.aim ? vs.aim.mz * (vs.flip ? -1 : 1) : 0, vs.bz)); vs.target = { x: q.x, y: 1.4, z: q.z }; }
   if (G.phase === 7 && G.set === 4) vs.sp = { x: gx + (G.setTeam === 0 ? -13 : 13) * sim.K, z: sim.Wd / 2 + (vs.bz - sim.Wd / 2) * 0.2, d: 158, until: now + 1300 };   // the whole penalty area
-  else if ((G.phase === 7 && G.set === 1) || G.phase === 8) vs.sp = { x: (vs.bx + gx) / 2, z: G.phase === 8 ? sim.Wd / 2 : (vs.bz + sim.Wd / 2) / 2 - 7 * (vs.flip ? -1 : 1), d: G.phase === 8 ? 70 : 114, until: now + 900 };
-  else if (vs.sp && now > vs.sp.until) vs.sp = null;
+  // free kicks anywhere near the goal and penalties are taken from behind the ball; a shot is watched from there until it is over
+  if (G.phase === 8 || (G.phase === 7 && (G.set === 1 || (G.set === 2 && Math.hypot(gx - vs.bx, sim.Wd / 2 - vs.bz) < 50 * sim.K)))) { if (!vs.behind) vs.behind = { x: vs.bx, z: vs.bz, gx }; G.behindTill = now + 150; }
+  else if (vs.behind) { if (vs.owner >= 0 && G.phase === 1) G.behindTill = Math.min(G.behindTill, now + 450); if (now > G.behindTill || (G.phase !== 1 && G.phase !== 2 && G.phase !== 3)) vs.behind = null; }
+  if (vs.sp && now > vs.sp.until) vs.sp = null;
+  flag('#game', 'behind', !!vs.behind);
   // the press button is on: show who is closing the ball down
   vs.press = -1;
   if (mode === 'def' && G.prs && vs.owner >= 0 && ((vs.owner / 11) | 0) !== my) {
@@ -511,6 +515,10 @@ function frame(now) {
   }
   if (G.stopAt) { const d = now - G.stopAt; G.stopAt = 0; pad.reset(); G.goalAt += d; if (G.endAt) G.endAt += d; if (G.note) G.note.t += d; for (const q of G.mv) q.t += d; for (const q of G.rec) q.t += d; if (G.vs.sp) G.vs.sp.until += d; }      // clocks that run on real time
   const r = pad.read(); G.prs = r.prs;
+  if (G.vs.behind && (G.phase === 7 || G.phase === 8)) { // seen from behind the kicker: up is toward the goal, left and right are left and right of it
+    const q = G.vs.behind, f = G.vs.flip ? -1 : 1; let ux = (q.gx - q.x) * f, uz = (sim.Wd / 2 - q.z) * f; const n = Math.hypot(ux, uz) || 1; ux /= n; uz /= n;
+    const mx = r.mz * ux + r.mx * uz, mz = r.mz * uz - r.mx * ux; r.mx = mx; r.mz = mz;
+  }
   G.vs.aim = r;
   if (G.S) hostFrame(dt, r); else guestFrame(now, dt, r);
   const again = record(now); listen();
@@ -537,7 +545,7 @@ function record(now) {
     const t = Math.min(R[R.length - 1].t, Math.max(R[0].t, G.goalAt - BEFORE) + (now - t0) * SLOW);
     let i = G.ri || 0; if (i >= R.length || R[i].t > t) i = 0; while (i < R.length - 2 && R[i + 1].t <= t) i++; G.ri = i;
     const A = R[i], B = R[i + 1], k = Math.min(1, Math.max(0, (t - A.t) / Math.max(1, B.t - A.t))), q = G.rvs || (G.rvs = { px: new Float32Array(22), pz: new Float32Array(22), pf: new Uint16Array(22) }), mix = (a, b) => a + (b - a) * k;
-    q.bx = mix(A.bx, B.bx); q.by = mix(A.by, B.by); q.bz = mix(A.bz, B.bz); q.fx = A.fx; q.owner = A.owner; q.ctrl = -1; q.cele = -1; q.aim = null; q.press = -1; q.flip = vs.flip; q.target = q.sp = null; q.replay = { x: G.goalTeam === 0 ? sim.L : 0 };
+    q.bx = mix(A.bx, B.bx); q.by = mix(A.by, B.by); q.bz = mix(A.bz, B.bz); q.fx = A.fx; q.owner = A.owner; q.ctrl = -1; q.cele = -1; q.aim = null; q.press = -1; q.flip = vs.flip; q.behind = null; q.target = q.sp = null; q.replay = { x: G.goalTeam === 0 ? sim.L : 0 };
     for (let j = 0; j < 22; j++) { const far = Math.abs(A.px[j] - B.px[j]) + Math.abs(A.pz[j] - B.pz[j]) > 5; q.px[j] = far ? A.px[j] : mix(A.px[j], B.px[j]); q.pz[j] = far ? A.pz[j] : mix(A.pz[j], B.pz[j]); q.pf[j] = A.pf[j]; }
     return q;
   }

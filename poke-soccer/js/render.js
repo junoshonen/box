@@ -1,8 +1,8 @@
 // Broadcast-style 3D pitch with upright 2D Pokémon (three.js).
 import * as THREE from '../vendor/three.module.min.js';
-import { styleOf } from './movefx.js?v=28';
-import { img } from './data.js?v=28';
-import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=28';
+import { styleOf } from './movefx.js?v=29';
+import { img } from './data.js?v=29';
+import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=29';
 
 const BLUE = 0x2a6cf0, RED = 0xe63a33, YEL = 0xffe640;
 const BALL_R = 0.36;   // drawn larger than a real ball so it reads on a phone
@@ -505,9 +505,9 @@ export class View {
       const moving = (f & 16) !== 0;
       let y = 0, rot = 0;
       if (moving && st === 0) { p.ft += dt * ((f & 32) ? 1.5 : 1); if (p.ft > 0.17) { p.ft = 0; p.frame ^= 1; if (p.tx.length > 1) p.mat.map = p.tx[p.frame]; } y = Math.abs(Math.sin(now * 0.012 + i)) * 0.14; }
-      if (st === DOWN) rot = (right ? -1 : 1) * 1.25; else if (st === SLIDE) rot = (right ? -1 : 1) * 0.95; else if (st === DIVE) rot = (i % 2 ? 1 : -1) * 1.0; else if (f & 64) rot = Math.sin(now * 0.035) * 0.3;
+      if (st === DOWN) rot = (right ? -1 : 1) * 1.25; else if (st === SLIDE) rot = (right ? -1 : 1) * 0.95; else if (st === DIVE) { rot = (i % 2 ? 1 : -1) * 1.0; if (vs.behind) { const m = z - p.lz; if (Math.abs(m) > 0.01) p.dv = Math.sign(m) * (this.vx(vs.behind.gx) > L / 2 ? 1 : -1); rot = (p.dv || 1) * 1.15; y = 0.35; } } else if (f & 64) rot = Math.sin(now * 0.035) * 0.3;
       else if (f & 128) { rot = (right ? 1 : -1) * 0.30; y += 0.12; }                       // swinging at the ball
-      if (st === HOLD) y = 0.1;
+      p.lz = z; if (st === HOLD) y = 0.1;
       if (vs.cele === i) { y = Math.abs(Math.sin(now * 0.011)) * 1.1; rot = Math.sin(now * 0.011) * 0.2; }
       if (p.air > 0) { p.air -= dt; const q = Math.sin(Math.max(0, p.air) / 0.42 * Math.PI); y += q * (p.fly ? 3.4 : p.airK ? 1.5 : 0.8); if (p.air <= 0) p.fly = 0; rot = (right ? 1 : -1) * q * (p.airK ? 0.35 : -0.9); }      // jumps to head it / swings a leg at it
       p.s.position.y = y + (st === DOWN || st === SLIDE ? 0.25 : 0);
@@ -539,7 +539,8 @@ export class View {
     const tg = vs.target; this.mark.visible = !!tg; if (tg) this.mark.position.set(this.vx(tg.x), tg.y, -this.vz(tg.z));
 
     if (vs.replay) { this.replayCam(vs, bx, bz, dt); return; }
-    if (this.inReplay) { this.inReplay = false; this.snap = true; } this.near.visible = false;
+    if (vs.behind) { this.behindCam(vs, bx, bz, dt); return; }
+    if (this.inReplay || this.inBehind) { if (this.inBehind) this.cam.updateProjectionMatrix(); this.inReplay = this.inBehind = false; this.snap = true; } this.near.visible = false;
     // camera: high behind the near touchline, looking down at the ball and following it along and across the pitch
     const k = 1 - Math.exp(-dt * 4.2), half = CAM_D * this.tanH, hero = vs.cele >= 0 && P[vs.cele] ? P[vs.cele].g.position : null;
     let tx = Math.min(L + CAM_OUT - half, Math.max(half - CAM_OUT, bx)), tz = Math.min(Wd - CAM_FAR, Math.max(CAM_NEAR, bz - 5));
@@ -585,6 +586,18 @@ export class View {
       c.fov = 34; c.position.set(px, 2.3, pz); c.updateProjectionMatrix(); c.lookAt(x + hx * 1.2, 3.3, z + hz * 1.2);
     }
     this.fx.update(dt); this.r.render(this.scene, c); c.fov = fov; c.updateProjectionMatrix(); this.snap = true;
+  }
+
+  // Free kicks and penalties: from behind the kicker, straight at the goal. vs.behind: { x, z } where the ball was put down, { gx } the goal it is aimed at
+  behindCam(vs, bx, bz, dt) {
+    const q = vs.behind, X = this.vx(q.x), Z = -this.vz(q.z), GX = this.vx(q.gx), GZ = -Wd / 2, c = this.cam, dx = GX - X, dz = GZ - Z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+    this.inBehind = true; this.near.visible = true;
+    const back = 20, up = 8.5, right = 3.2, fov = c.fov, far = d + back, deg = 180 / Math.PI;
+    // from the kicker's feet at the bottom to a little above the crossbar; he stands left of the middle, so the goal stays free
+    const lo = Math.atan(up / (back - 4.2)) + 0.05, hi = Math.atan((GH + 1.5 - up) / far) + 0.1, tilt = (hi - lo) / 2, cx = X - ux * back - uz * right, cz = Z - uz * back + ux * right;
+    c.fov = Math.max(hi + lo, 2 * Math.atan(13 / far / Math.max(0.5, c.aspect))) * deg; c.position.set(cx, up, cz); c.updateProjectionMatrix();
+    const hx = GX - cx, hz = GZ - cz, h = Math.hypot(hx, hz) || 1; c.lookAt(cx + hx / h * 30, up + Math.tan(tilt) * 30, cz + hz / h * 30);
+    this.fx.update(dt); this.r.render(this.scene, c); c.fov = fov;      // names are placed with this picture; the lens goes back on the next ordinary one
   }
 
   // a goal again: from beside the box, following the ball, close enough to see who does what

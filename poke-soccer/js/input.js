@@ -134,7 +134,7 @@ export class Pad {
     if (ARROW) e.preventDefault();
     const fresh = down && !this.keys.has(c); if (down) this.keys.add(c); else this.keys.delete(c);
     const shift = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'), dir = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => this.keys.has(k));
-    if (fresh && m === 'pkd' && shift && (this.keys.has('ArrowUp') || this.keys.has('ArrowDown')) && (ARROW || SHIFT)) { this.acts.push('DV'); return; }
+    if (fresh && m === 'pkd' && shift && (this.keys.has('ArrowLeft') || this.keys.has('ArrowRight')) && (ARROW || SHIFT)) { this.acts.push('DV'); return; }
     if (fresh && m === 'atk' && shift && dir && (ARROW || SHIFT)) { this.acts.push('S'); return; }
     if (c === 'Space') { // defending: a tap is a standing tackle, held down it is a hard one (see read)
       if (fresh && m === 'def') this.spAt = when(e); else if (!down) { if (this.spAt && m === 'def') this.acts.push('S'); this.spAt = 0; }

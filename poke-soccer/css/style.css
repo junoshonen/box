@@ -267,3 +267,5 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .namebox { justify-content: flex-start; padding-top: calc(var(--u) * 14); } .namebox form { display: grid; gap: calc(var(--u) * 4); justify-content: center; } .namebox form > div { display: flex; align-items: flex-end; gap: calc(var(--u) * 4); } .namebox .ye { flex: none; min-width: calc(var(--u) * 28); margin: 0; }
 
 .foot > span { display: flex; gap: calc(var(--u) * .5); }
+
+#game.behind #mini { visibility: hidden; }

@@ -1,14 +1,14 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=19';
-import * as snd from './sound.js?v=19';
-import { initHowto } from './howto.js?v=19';
-import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=19';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=19';
-import { PLAY_GROUP } from './skills.js?v=19';
-import * as sim from './sim.js?v=19';
-import { makeBot, botInput } from './bot.js?v=19';
-import { View } from './render.js?v=19';
-import { Pad } from './input.js?v=19';
-import { Net } from './net.js?v=19';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=20';
+import * as snd from './sound.js?v=20';
+import { initHowto } from './howto.js?v=20';
+import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=20';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=20';
+import { PLAY_GROUP } from './skills.js?v=20';
+import * as sim from './sim.js?v=20';
+import { makeBot, botInput } from './bot.js?v=20';
+import { View } from './render.js?v=20';
+import { Pad } from './input.js?v=20';
+import { Net } from './net.js?v=20';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -207,6 +207,7 @@ async function startMatch(role, teams, seed, lv = 1) {
 const POW = { shoot: 0.75, power: 1, finesse: 0.6, chip: 0.5, clear: 0.8, cross: 0.55, lob: 0.55, through: 0.35, pass: 0.25 };
 function hear(e) {
   const k = e[0], my = G.my, id = k === 'k' ? e[3] : e[1], pan = id >= 0 && id < 22 && Number.isInteger(id) ? ((G.vs.px[id] / sim.L) * 2 - 1) * (G.vs.flip ? -0.6 : 0.6) : 0, mine = ((id / 11) | 0) === my, me = id === G.vs.ctrl;
+  if (k === 'k' && e[1] === 'throw') return;
   if (k === 'k') { const p = POW[e[1]] || 0.3; snd.kick(p, pan); if (['shoot', 'power', 'finesse', 'chip'].includes(e[1])) { snd.swell(0.5, 0.7); if (mine) snd.shake(e[1] === 'power' ? 35 : 22); } else if (mine) snd.shake(10); }
   else if (k === 't') { snd.tackle(pan); if (me || mine) snd.shake(mine ? 25 : [20, 30, 20]); }
   else if (k === 'b') { snd.tackle(pan); snd.groan(); }
@@ -238,6 +239,7 @@ function onEvent(e) {
     const id = Number.isInteger(e[1]) && e[1] >= 0 && e[1] < 22 ? e[1] : 0, c = e[0] === 'f' ? e[3] : 0;
     G.call = { text: e[0] === 'o' ? '오프사이드' : e[4] ? '페널티킥' : '파울', who: G.names[(id / 11) | 0][id % 11], card: c === 1 ? 'y' : c === 2 ? 'r' : c === 3 ? 'y yr' : '' };
   }
+  if (e[0] === 'w' || e[0] === 'y') { const id = Number.isInteger(e[1]) && e[1] >= 0 && e[1] < 22 ? e[1] : 0; G.note = { t: performance.now(), s: e[0] === 'w' ? '어드밴티지' : G.names[(id / 11) | 0][id % 11], y: e[0] === 'y' }; }
   if (e[0] === 'g') { G.scorer = Number.isInteger(e[2]) && e[2] >= 0 && e[2] < 22 ? e[2] : -1; G.goalTeam = e[1] === 1 ? 1 : 0; G.goalAt = performance.now(); }
 }
 
@@ -340,7 +342,7 @@ let H = {};
 const text = (id, v) => { if (H[id] !== v) { H[id] = v; $(id).textContent = v; } };
 const flag = (id, cls, on) => { const k = id + cls; if (H[k] !== on) { H[k] = on; $(id).classList.toggle(cls, on); } };
 const put = (id, p, dx = '-50%', dy = '-100%') => { const el = $(id), on = !!p; if (H[id + 'v'] !== on) { H[id + 'v'] = on; el.style.visibility = on ? 'visible' : 'hidden'; } if (p) el.style.transform = `translate(${p.x}px,${p.y}px) translate(${dx},${dy})`; };
-function resetHud() { H = {}; for (const id of ['#goal', '#lower', '#bigno', '#pause', '#board', '#call', '#rlabel']) $(id).classList.add('hidden'); $('#game').classList.add('pre'); $('#gauge').classList.remove('on'); text('#clock', '00:00'); text('#sc0', '0'); text('#sc1', '0'); }
+function resetHud() { H = {}; for (const id of ['#goal', '#lower', '#bigno', '#pause', '#board', '#call', '#note', '#rlabel']) $(id).classList.add('hidden'); $('#game').classList.add('pre'); $('#gauge').classList.remove('on'); text('#clock', '00:00'); text('#sc0', '0'); text('#sc1', '0'); }
 
 // the name under a player, with his playstyle in the colour of the move
 function nameTag(id, i) {
@@ -349,8 +351,8 @@ function nameTag(id, i) {
 }
 // The button that sets off the move of the player under the thumb: [mode, button, direction ('' = just press)]
 const SPOT = {
-  ld: [['atk', 'b3', ''], ['fk', 'b3', '']], pw: [['atk', 'b3', 'r'], ['fk', 'b3', 'r']], fi: [['atk', 'b3', 'd'], ['fk', 'b3', 'd']], ch: [['atk', 'b3', 'u'], ['fk', 'b3', 'u']], db: [['fk', 'b3', ''], ['pk', 'b3', '']], ac: [['air', 'b3', '']], hd: [['air', 'b3', '']],
-  tk: [['atk', 'b1', ''], ['fk', 'b1', '']], pi: [['atk', 'b1', 'l'], ['fk', 'b1', 'l']], in: [['atk', 'b2', ''], ['fk', 'b2', '']], lb: [['atk', 'b2', 'u'], ['fk', 'b1', 'u']], wh: [['wide', 'b1', 'u']],
+  ld: [['atk', 'b3', ''], ['fk', 'b3', '']], pw: [['atk', 'b3', 'r'], ['fk', 'b3', 'r']], fi: [['atk', 'b3', 'd'], ['fk', 'b3', 'd']], ch: [['atk', 'b3', 'u'], ['fk', 'b3', 'u']], db: [['fk', 'b3', ''], ['pk', 'b3', ''], ['ck', 'b3', '']], ac: [['air', 'b3', '']], hd: [['air', 'b3', '']],
+  tk: [['atk', 'b1', ''], ['fk', 'b1', '']], pi: [['atk', 'b1', 'l'], ['fk', 'b1', 'l']], in: [['atk', 'b2', ''], ['fk', 'b2', '']], lb: [['atk', 'b2', 'u'], ['fk', 'b1', 'u']], wh: [['ck', 'b3', ''], ['wide', 'b1', 'u']],
   ra: [['atk', 'bS', '']], tr: [['atk', 'bS', 'u']], qs: [['atk', 'bS', ''], ['def', 'bS', '']], an: [['def', 'bS', '']], br: [['def', 'bS', 'l']], sl: [['def', 'b3', '']],
 };
 function hint(mode, me) {
@@ -378,7 +380,8 @@ function hud(now) {
   flag('#rlabel', 'hidden', !G.replay); if (!G.intro) { flag('#skip', 'hidden', !G.replay); if (G.replay) text('#skip', G.rSkip && G.role !== 'solo' ? '» 1/2' : '»'); }
   // the whistle
   const wh = G.phase === 6; flag('#call', 'hidden', !wh);
-  if (wh) { const c = G.call || { text: G.set === 3 ? '페널티킥' : '프리킥', who: '', card: '' }; text('#ctext', c.text); text('#cwho', c.card ? c.who : ''); if (H.card !== c.card) { H.card = c.card; $('#ccard').className = 'ccard ' + c.card; } } else G.call = null;
+  if (wh) { const c = G.call || { text: ['프리킥', '프리킥', '프리킥', '페널티킥', '코너킥', '스로인'][G.set] || '프리킥', who: '', card: '' }; text('#ctext', c.text); text('#cwho', c.card ? c.who : ''); if (H.card !== c.card) { H.card = c.card; $('#ccard').className = 'ccard ' + c.card; } } else G.call = null;
+  const nt = G.note && now - G.note.t < 1600 && G.phase === 1; flag('#note', 'hidden', !nt); if (nt) { text('#ntext', G.note.s); flag('#ncard', 'hidden', !G.note.y); }
   vs.cele = cele ? G.scorer : -1;
   if (cele && G.goalCard !== G.goalAt) {
     G.goalCard = G.goalAt; const s = G.scorer, t = s >= 0 ? (s / 11) | 0 : G.goalTeam, id = s >= 0 ? G.teams[t].m[s % 11] : aceOf(G.teams[t]);
@@ -400,12 +403,14 @@ function hud(now) {
   // what the buttons do right now
   const mineX = my === 1 ? sim.L - vs.bx : vs.bx;
   let mode = 'none'; if (G.phase === 0) { if (G.cd === -1 - my) mode = 'ko'; } else if (G.phase === 1) mode = G.lastTeam === my ? 'atk' : 'def';
-  else if (G.phase === 7 || G.phase === 8) { G.lastTeam = G.setTeam; mode = G.phase === 8 ? (G.setTeam === my ? 'pk' : 'pkd') : G.setTeam === my ? 'fk' : 'none'; }
+  else if (G.phase === 7 || G.phase === 8) { G.lastTeam = G.setTeam; mode = G.phase === 8 ? (G.setTeam === my ? 'pk' : 'pkd') : G.setTeam === my ? (G.set === 4 ? 'ck' : G.set === 5 ? 'ti' : 'fk') : 'none'; }
   pad.setMode(mode, mode === 'fk' ? G.set !== 1 : mode === 'atk' && mineX < sim.L / 2);
   // free kicks in range and penalties: a closer camera, and a mark in the goal where the stick is pointing
   vs.target = null; const gx = G.setTeam === 0 ? sim.L : 0;
   if (mode === 'pk' || mode === 'pkd' || (mode === 'fk' && G.set === 1)) { const z = (vs.aim ? vs.aim.mz : 0) * (vs.flip ? -1 : 1), side = Math.abs(z) > 0.33 ? Math.sign(z) : 0; if (side || mode !== 'fk') vs.target = { x: gx, y: side ? 1.7 : 2.0, z: sim.Wd / 2 + side * (mode === 'fk' ? 2.85 : 2.6) * sim.K }; }
-  if ((G.phase === 7 && G.set === 1) || G.phase === 8) vs.sp = { x: (vs.bx + gx) / 2, z: G.phase === 8 ? sim.Wd / 2 : (vs.bz + sim.Wd / 2) / 2 - 7 * (vs.flip ? -1 : 1), d: G.phase === 8 ? 70 : 114, until: now + 900 };
+  if (mode === 'ck') { const q = sim.ckSpot(G.setTeam, vs.bz, sim.ckZone(vs.aim ? vs.aim.mz * (vs.flip ? -1 : 1) : 0, vs.bz)); vs.target = { x: q.x, y: 1.4, z: q.z }; }
+  if (G.phase === 7 && G.set === 4) vs.sp = { x: gx + (G.setTeam === 0 ? -13 : 13) * sim.K, z: sim.Wd / 2 + (vs.bz - sim.Wd / 2) * 0.2, d: 158, until: now + 1300 };   // the whole penalty area
+  else if ((G.phase === 7 && G.set === 1) || G.phase === 8) vs.sp = { x: (vs.bx + gx) / 2, z: G.phase === 8 ? sim.Wd / 2 : (vs.bz + sim.Wd / 2) / 2 - 7 * (vs.flip ? -1 : 1), d: G.phase === 8 ? 70 : 114, until: now + 900 };
   else if (vs.sp && now > vs.sp.until) vs.sp = null;
   // the press button is on: show who is closing the ball down
   vs.press = -1;

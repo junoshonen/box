@@ -5,7 +5,7 @@
 //   defence: switch · press (tap = on until the ball changes hands or tapped again, held = while held) · slide · sprint (tap = tackle, swipe left = hard tackle, hold = sprint and chase)
 // Kicks charge a gauge from the moment they are pressed. A normal tap is the normal strength (0); beyond that it adds up to 100 ("B3:72").
 const $ = (s) => document.querySelector(s);
-const TAP_MS = 240, HOLD_MS = 110, FULL_MS = 480, TAP_PART = 0.46;     // the gauge is full after FULL_MS; the first TAP_PART of it is "just a tap"
+const TAP_MS = 240, HOLD_MS = 110, HARD_MS = 220, FULL_MS = 480, TAP_PART = 0.46;     // the gauge is full after FULL_MS; the first TAP_PART of it is "just a tap"
 
 
 const KEYS = ['b1', 'b2', 'b3', 'bS'];
@@ -29,7 +29,7 @@ const when = (e) => { const n = performance.now(); return e.timeStamp > 0 && e.t
 export class Pad {
   constructor(isRot) {
     this.isRot = isRot;                                                 // () => true when the match screen is turned 90° by CSS
-    this.mx = 0; this.mz = 0; this.acts = []; this.keys = new Set(); this.kch = null; this.qAt = 0; this.adAt = -1e9; this.lprs = false;
+    this.mx = 0; this.mz = 0; this.acts = []; this.keys = new Set(); this.kch = null; this.qAt = 0; this.spAt = 0; this.kd = { x: 0, z: 0, t: 0 }; this.adAt = -1e9; this.lprs = false;
     this.held = new Map();                                              // pointer id -> what it is doing on the buttons
     this.ch = null;                                                     // the kick being charged: { name, t0 }
     this.done = null;                                                   // the last released gauge, still shown for a moment: { v, t, shot }
@@ -124,8 +124,8 @@ export class Pad {
   }
 
   // Keyboard: arrows move · S pass · A cross · W through · D shoot · E sprint · Shift + arrow skill (penalty: keeper dives) · S while A or D is down: fake
-  // held with a kick: Z finesse shot / driven pass / low cross / hard tackle, Q chip / lobbed through / pass and go, C power shot; Q alone (a tap) sends a run
-  // defence: S switch · D tackle · A slide · Q press while held
+  // held with a kick: Z finesse shot / driven pass / low cross, Q chip / lobbed through / pass and go, C power shot; Q alone (a tap) sends a run
+  // defence: S switch · Space tackle (held: hard tackle) · A slide · Q press while held
   key(e, down) {
     if (e.target && e.target.tagName === 'INPUT') return;
     const c = e.code, m = this.mode, ARROW = c.startsWith('Arrow'), SHIFT = c === 'ShiftLeft' || c === 'ShiftRight';
@@ -135,12 +135,16 @@ export class Pad {
     const shift = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'), dir = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => this.keys.has(k));
     if (fresh && m === 'pkd' && shift && (this.keys.has('ArrowUp') || this.keys.has('ArrowDown')) && (ARROW || SHIFT)) { this.acts.push('DV'); return; }
     if (fresh && m === 'atk' && shift && dir && (ARROW || SHIFT)) { this.acts.push('S'); return; }
+    if (c === 'Space') { // defending: a tap is a standing tackle, held down it is a hard one (see read)
+      if (fresh && m === 'def') this.spAt = when(e); else if (!down) { if (this.spAt && m === 'def') this.acts.push('S'); this.spAt = 0; }
+      return;
+    }
     const now = when(e), MOD = { KeyZ: 'z', KeyQ: 'q', KeyC: 'c' }[c];
     if (MOD) { if (fresh) { if (this.kch) this.kch.mod += MOD; if (MOD === 'q') this.qAt = now; } else if (!down && MOD === 'q') { if (m === 'atk' && this.qAt && now - this.qAt < TAP_MS) this.acts.push('B2d'); this.qAt = 0; } return; }
     if (!['KeyS', 'KeyA', 'KeyW', 'KeyD'].includes(c)) return;
     if (fresh) {
       this.qAt = 0;                                                     // Q was held for this kick, it was not a tap
-      if (m === 'def') { if (c === 'KeyS') this.acts.push('D1'); else if (c === 'KeyA') this.acts.push('D3'); else if (c === 'KeyD') this.acts.push(this.keys.has('KeyZ') ? 'Sl' : 'S'); }
+      if (m === 'def') { if (c === 'KeyS') this.acts.push('D1'); else if (c === 'KeyA') this.acts.push('D3'); }
       else if (m === 'ko') this.acts.push('B1'); else if (m === 'atk' && c === 'KeyS' && ((this.kch && this.ch && (this.kch.c === 'KeyA' || this.kch.c === 'KeyD')) || now - this.adAt < 200)) { this.acts.push('B3l'); this.kch = this.ch = null; this.adAt = 0; }      // the shot or cross is called off: a fake
       else if (KICKS.has(m)) { this.kch = { c, t0: now, mod: ['z', 'q', 'c'].filter((k) => this.keys.has('Key' + k.toUpperCase())).join('') }; this.ch = { name: c === 'KeyD' || (c === 'KeyA' && m === 'ck') ? 'b3' : c === 'KeyW' ? 'b2' : 'b1', t0: now }; }
     } else if (!down && this.kch && this.kch.c === c) {
@@ -174,7 +178,11 @@ export class Pad {
   read() {
     let mx = this.mx, mz = this.mz; const k = this.keys, now = performance.now();
     const kx = (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0), kz = (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0);
-    if (kx || kz) { const n = Math.hypot(kx, kz); mx = kx / n; mz = kz / n; }
+    // Two arrows are never let go at quite the same moment: for a blink after one of them the diagonal still counts, or the ball would go straight.
+    const kd = this.kd; let ax = kx, az = kz;
+    if (kx && kz) { kd.x = kx; kd.z = kz; kd.t = now; } else if ((kx || kz) && now - kd.t < 130 && (kx === kd.x || kz === kd.z)) { ax = kd.x; az = kd.z; }
+    if (ax || az) { const n = Math.hypot(ax, az); mx = ax / n; mz = az / n; }
+    if (this.spAt && this.mode !== 'def') this.spAt = 0; if (this.spAt && now - this.spAt > HARD_MS) { this.spAt = 0; this.acts.push('Sl'); }
     let spr = k.has('KeyE'), prs = this.lprs || (this.mode === 'def' && k.has('KeyQ'));
     for (const h of this.held.values()) { if (h.k === 'bS' && now - h.t0 > HOLD_MS) spr = true; if (h.k === 'b2' && this.mode === 'def') prs = true; }
     if (!spr && this.ch && now < this.sprOff) spr = true;               // moving the thumb from sprint to a kick does not slam the brakes on

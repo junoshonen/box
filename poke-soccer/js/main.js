@@ -1,16 +1,16 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=24';
-import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=24';
-import * as snd from './sound.js?v=24';
-import { initHowto } from './howto.js?v=24';
-import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=24';
-import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=24';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=24';
-import { PLAY_GROUP } from './skills.js?v=24';
-import * as sim from './sim.js?v=24';
-import { makeBot, botInput } from './bot.js?v=24';
-import { View } from './render.js?v=24';
-import { Pad } from './input.js?v=24';
-import { Net, newCode } from './net.js?v=24';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=25';
+import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=25';
+import * as snd from './sound.js?v=25';
+import { initHowto } from './howto.js?v=25';
+import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=25';
+import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=25';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=25';
+import { PLAY_GROUP } from './skills.js?v=25';
+import * as sim from './sim.js?v=25';
+import { makeBot, botInput } from './bot.js?v=25';
+import { View } from './render.js?v=25';
+import { Pad } from './input.js?v=25';
+import { Net, newCode } from './net.js?v=25';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -56,7 +56,7 @@ const LV = [[0, 420], [400, 520], [490, 999]], FITS = { GK: [4], DF: [3], MF: [1
 function randomTeam(lv) {
   const f = FORMATION_NAMES[(Math.random() * FORMATION_NAMES.length) | 0], pool = DB.mons.filter((m) => { const q = total(m.id); return q >= LV[lv][0] && q <= LV[lv][1]; }), used = new Set();
   return { n: '연습 상대', f, m: FORMATIONS[f].map((slot) => {
-    let c = pool.filter((m) => !used.has(m.id) && (lv < 2 || (m.sk && FITS[slot.r].includes(PLAY_GROUP(m.sk.c))))); if (!c.length) c = pool;
+    let c = pool.filter((m) => !used.has(m.id) && (lv < 2 || m.sks.some((k) => FITS[slot.r].includes(PLAY_GROUP(k.c))))); if (!c.length) c = pool;
     const id = c[(Math.random() * c.length) | 0].id; used.add(id); return id;
   }) };
 }
@@ -417,11 +417,11 @@ function resetHud() { H = {}; for (const id of ['#goal', '#lower', '#bigno', '#p
 let keyboard = false;
 function setKeyboard(v) { if (keyboard !== v) { keyboard = v; $('#app').classList.toggle('kb', v); } }
 // the keys that set off each playstyle
-const KEYS_FOR = { ld: 'D', pw: 'C+D', fi: 'Z+D', ch: 'Q+D', db: 'D', ac: 'D', hd: 'D', tk: 'S', pi: 'Z+S', in: 'W', lb: 'Q+W', wh: 'A', ra: 'E', tr: 'Shift', qs: 'E', an: 'D', br: 'Z+D', sl: 'A' };
+const KEYS_FOR = { ld: 'D', pw: 'C+D', fi: 'Z+D', ch: 'Q+D', db: 'D', ac: 'D', hd: 'D', tk: 'S', pi: 'Z+S', in: 'W', lb: 'Q+W', wh: 'A', ra: 'E', tr: 'Shift', qs: 'E', an: 'Space', br: 'Space 꾹', sl: 'A' };
 // the name under a player, with his playstyle in the colour of the move
 function nameTag(id, i) {
-  const kb = id === '#tagname' && keyboard; if (H[id] === i + (kb ? 'k' : '')) return; H[id] = i + (kb ? 'k' : ''); const el = $(id), k = DB.byId.get(G.teams[(i / 11) | 0].m[i % 11]).sk;
-  el.firstElementChild.textContent = G.names[(i / 11) | 0][i % 11]; el.lastElementChild.textContent = k ? k.p + (kb && KEYS_FOR[k.c] ? '  ' + KEYS_FOR[k.c] : '') : ''; el.lastElementChild.style.background = k ? typeColor(k.t) : 'none';
+  const kb = id === '#tagname' && keyboard; if (H[id] === i + (kb ? 'k' : '')) return; H[id] = i + (kb ? 'k' : ''); const el = $(id);
+  el.firstElementChild.textContent = G.names[(i / 11) | 0][i % 11]; el.lastElementChild.replaceChildren(...DB.byId.get(G.teams[(i / 11) | 0].m[i % 11]).sks.map((k) => { const e = document.createElement('i'); e.textContent = k.p + (kb && KEYS_FOR[k.c] ? '  ' + KEYS_FOR[k.c] : ''); e.style.background = typeColor(k.t); return e; }));
 }
 // The button that sets off the move of the player under the thumb: [mode, button, direction ('' = just press)]
 const SPOT = {
@@ -430,13 +430,16 @@ const SPOT = {
   ra: [['atk', 'bS', '']], tr: [['atk', 'bS', 'u']], qs: [['atk', 'bS', ''], ['def', 'bS', '']], an: [['def', 'bS', '']], br: [['def', 'bS', 'l']], sl: [['def', 'b3', '']],
 };
 function hint(mode, me) {
-  const vs = G.vs, k = me >= 0 && ((me / 11) | 0) === G.my ? DB.byId.get(G.teams[G.my].m[me % 11]).sk : null; let hit = null;
-  if (k && SPOT[k.c]) {
-    const gx = G.my === 0 ? sim.L : 0, deep = Math.abs(gx - vs.px[me]) / sim.K, side = Math.abs(vs.pz[me] - sim.Wd / 2) / sim.K, own = deep > 52.5;
-    hit = SPOT[k.c].find(([m, b]) => (m === 'air' ? mode === 'atk' && vs.owner < 0 && vs.by > 0.6 && !own : m === 'wide' ? mode === 'atk' && deep < 34 && side > 13 : m === mode && !(b === 'b3' && m === 'atk' && own) && !(b === 'b3' && m === 'fk' && G.set !== 1)));
+  const vs = G.vs, gx = G.my === 0 ? sim.L : 0, on = {}; let key = '';
+  if (me >= 0 && ((me / 11) | 0) === G.my) {
+    const deep = Math.abs(gx - vs.px[me]) / sim.K, side = Math.abs(vs.pz[me] - sim.Wd / 2) / sim.K, own = deep > 52.5;
+    for (const k of DB.byId.get(G.teams[G.my].m[me % 11]).sks) {
+      const hit = (SPOT[k.c] || []).find(([m, b]) => (m === 'air' ? mode === 'atk' && vs.owner < 0 && vs.by > 0.6 && !own : m === 'wide' ? mode === 'atk' && deep < 34 && side > 13 : m === mode && !(b === 'b3' && m === 'atk' && own) && !(b === 'b3' && m === 'fk' && G.set !== 1)));
+      if (hit && !on[hit[1]]) { on[hit[1]] = { k, d: hit[2] }; key += k.m + hit[1] + hit[2]; }
+    }
   }
-  const key = hit ? k.m + hit[1] + hit[2] : ''; if (H.hint === key) return; H.hint = key;
-  for (const b of ['b1', 'b2', 'b3', 'bS']) { const el = $('#' + b), q = !!hit && hit[1] === b; el.classList.toggle('sk1', q); const c = el.querySelector('.mvc'); c.className = 'mvc' + (q ? ' at' + (hit[2] || 'c') : ''); if (q) { el.style.setProperty('--s', typeColor(k.t)); c.textContent = k.n; } }
+  if (H.hint === key) return; H.hint = key;
+  for (const b of ['b1', 'b2', 'b3', 'bS']) { const el = $('#' + b), q = on[b], c = el.querySelector('.mvc'); el.classList.toggle('sk1', !!q); c.className = 'mvc' + (q ? ' at' + (q.d || 'c') : ''); if (q) { el.style.setProperty('--s', typeColor(q.k.t)); c.textContent = q.k.n; } }
 }
 
 function hud(now) {

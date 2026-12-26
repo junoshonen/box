@@ -1,6 +1,6 @@
 // Match simulation. Pure logic (no DOM): the host runs it, and tests run it headless.
 // Team 0 attacks toward +x (its goal is at x=0), team 1 attacks toward -x.
-import { FORMATIONS } from './formations.js?v=24';
+import { FORMATIONS } from './formations.js?v=25';
 
 // The pitch is K times a real one in every direction (goals and boxes too). Players, their speed and their reach are not scaled,
 // so K is how much room there is around each player.
@@ -38,13 +38,14 @@ export function typeMult(a, def) {
 //  defending    an anticipate (standing tackle) · br bruiser (hard tackle) · sl slide · it intercept · bl block · ae aerial fortress
 //  keeper       fr far reach · cd 1v1 close down · de deflector · th far throw
 const SKB = 1.35;
-const has1 = (p, c) => p.sk !== null && p.sk.c === c;
-const skMul = (p, c, foe) => (has1(p, c) ? Math.max(1, SKB * typeMult(p.sk.t, foe.types)) : 1);
+const skOf = (p, c) => { for (const k of p.sks) if (k.c === c) return k; return null; };      // a Pokémon has one skill, or two
+const has1 = (p, c) => skOf(p, c) !== null;
+const skMul = (p, c, foe) => { const k = skOf(p, c); return k ? Math.max(1, SKB * typeMult(k.t, foe.types)) : 1; };
 // The move goes off: tell the screens (not again and again for one and the same thing).
 function fire(S, p, c, gap = 45) {
-  if (!has1(p, c)) return false;
-  if (S.tick - p.skE > gap) { S.ev.push(['m', p.id, p.sk.m]); S.stats.sk[p.team]++; S.stats.how2[c] = (S.stats.how2[c] || 0) + 1; }
-  p.skE = S.tick; return true;
+  const k = skOf(p, c); if (!k) return false;
+  if (S.tick - k.e > gap) { S.ev.push(['m', p.id, k.m]); S.stats.sk[p.team]++; S.stats.how2[c] = (S.stats.how2[c] || 0) + 1; }
+  k.e = S.tick; return true;
 }
 const FXK = { pass: 1, through: 2, cross: 3, lob: 3, shoot: 4, power: 5, finesse: 6, chip: 7 };
 // Success chance: the multiplier and the stat ratio scale the odds, not the probability.
@@ -75,7 +76,7 @@ function mkPlayer(id, team, i, slot, mon) {
   return {
     id, team, i, role: slot.r, hu: slot.u, hv: slot.v,
     x: 0, z: 0, vx: 0, vz: 0, fx: dir(team), fz: 0,
-    mid: mon.id, types: mon.t, sk: mon.sk || null, skE: -999, qsT: 0, qsC: 0, teC: 0, raF: false,
+    mid: mon.id, types: mon.t, sks: (mon.sks || []).map((k) => ({ c: k.c, m: k.m, t: k.t, e: -999 })), qsT: 0, qsC: 0, teC: 0, raF: false,
     jog: sp[0], spr: sp[1],
     sho: s[1], pas: s[3], dri: (s[5] + s[0]) / 2, tac: s[2], blk: s[4],
     st: OK, stT: 0, cdT: 0, cdS: 0, skT: 0, fkT: 0, imT: 0, kT: 0, tkQ: 0, goT: 0, ovT: 0, dkT: 0, rz: null, sv: null, ht: clamp(mon.ht || 1, 0.2, 4), bigT: 0, ctT: 0, wk: null, slHit: false, bhx: dir(team), bhz: 0, yc: 0, red: false,
@@ -229,7 +230,7 @@ function kickTo(S, p, tp, kind, to, vm = 1, code = '') {
     const v0 = passV(kind, d) * vm;
     b.vx = ux * v0; b.vz = uz * v0; b.vy = 0;
   }
-  b.fl = { k: kind, team: p.team, by: p.id, to, tp: { x: tp.x, z: tp.z }, air: lofted, rolled: {}, t: 0, sk: on ? code : '', fx: on ? p.sk.m | (FXK[kind] << 10) : 0 };
+  b.fl = { k: kind, team: p.team, by: p.id, to, tp: { x: tp.x, z: tp.z }, air: lofted, rolled: {}, t: 0, sk: on ? code : '', fx: on ? skOf(p, code).m | (FXK[kind] << 10) : 0 };
   b.lastTeam = p.team; b.lastKicker = p.id; b.kickT = 0.3;
   p.fx = ux; p.fz = uz; p.kT = 0.16; p.vx *= 0.5; p.vz *= 0.5; p.skT = p.fkT = 0;
   if (p.st === HOLD) { p.st = OK; p.stT = 0; }
@@ -272,16 +273,35 @@ function pickTarget(S, p, kind, ax, az, pw, any) {
     const ang = Math.acos(clamp((dx * ax + dz * az) / d, -1, 1));
     if (!any && ang > 1.45) continue;
     // assisted: the stick picks the man (the direction counts most), the gauge only says near or far
-    let s = -ang * 2.9 - Math.abs(d - ideal) / dw - (nearestOpp(S, t).d < 2.6 ? 0.22 : 0);
+    // Up to about 24 degrees off is as good as meant (arrow keys only know eight directions); beyond that it falls off steeply.
+    let s = -ang * 1.7 - Math.max(0, ang - 0.42) * 5.5 - Math.abs(d - ideal) / dw - (nearestOpp(S, t).d < 2.6 ? 0.22 : 0);
     if (t.role === 'GK') s -= kind === 'pass' ? 0.8 : 5;
     if (kind === 'pass' || kind === 'through') s -= 1.15 * laneBlock(S, p, t);
     if (offp && offp.includes(t.id)) s -= 1.1;                          // he is offside right now
     if (kind !== 'pass' && t.goT > 0) s += 0.5;                       // someone is already on the run
-    if (kind === 'through' || kind === 'lob') s += 0.7 * (d0 * dx) / d;
+    if (kind === 'through' || kind === 'lob') s += 0.3 * (d0 * dx) / d;
     if (kind === 'cross') s += Math.abs(gx - t.x) < 20 * K && Math.abs(t.z - Wd / 2) < 16 * K ? 0.9 : 0;
     if (s > bs) { bs = s; best = t; }
   }
   return best;
+}
+
+// ---- timing: a ball along the ground, and a player who has to run for it
+const rollTime = (D, v0) => { // seconds until it has rolled D (99: it never gets there)
+  let lo = 0, hi = 6; const x = (t) => (v0 + 6.43) / 0.14 * (1 - Math.exp(-0.14 * t)) - 6.43 * t; if (x(Math.log((v0 + 6.43) / 6.43) / 0.14) < D) return 99;
+  hi = Math.log((v0 + 6.43) / 6.43) / 0.14; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (x(m) < D) lo = m; else hi = m; } return hi;
+};
+const rollV = (D, T) => (D + 6.43 * T) * 0.14 / (1 - Math.exp(-0.14 * T)) - 6.43;             // how hard to hit it to be there after T
+function runTime(p, x, z) { // from where he is and the way he is going now
+  const dx = x - p.x, dz = z - p.z, d = hyp(dx, dz) || 1e-3, v = clamp((p.vx * dx + p.vz * dz) / d, -6, p.spr); return d / p.spr + (p.spr - v) / 60 + 0.05;
+}
+// how much sooner than any opponent he is at (x, z)
+function margin(S, p, x, z) { const t = runTime(p, x, z); let m = 9; for (let i = 0; i < 11; i++) { const o = S.players[(1 - p.team) * 11 + i]; if (o.st === OK) m = Math.min(m, runTime(o, x, z) - (o.role === 'GK' ? 0.25 : 0.1) - t); } return m; }
+// A ball into space for r: it is there when he is. (tx, tz) where, T when.
+function intoSpace(S, p, r, x, z, kind, code, vm) {
+  const D = hyp(x - p.x, z - p.z) - 0.7, T = clamp(runTime(r, x, z), rollTime(D, 46), 3);
+  kickTo(S, p, { x, z }, kind, r.id, 1, code);
+  const b = S.ball, v = clamp(rollV(D, T) * (vm > 1 ? 1.06 : 1), 15, 50), n = hyp(b.vx, b.vz) || 1; b.vx *= v / n; b.vz *= v / n; if (b.fl) b.fl.timed = true;
 }
 
 // style: 1 driven (harder, quicker, further), 2 driven and low (for balls in the air)
@@ -290,6 +310,7 @@ function pickTarget(S, p, kind, ax, az, pw, any) {
 const wide = (p) => Math.abs(oppGoalX(p.team) - p.x) < 34 * K && Math.abs(p.z - Wd / 2) > 13 * K;
 function crossTarget(S, p, inp) {
   const gx = oppGoalX(p.team), d0 = dir(p.team), side = Math.sign(p.z - Wd / 2) || 1;
+  const sm = hyp(inp.mx, inp.mz), aim = sm > 0.25;                       // a stick that points somewhere is followed here as well
   const want = Math.abs(inp.mz) > 0.75 && inp.mz * side > 0 ? 1 : Math.abs(inp.mz) > 0.93 ? -1 : 0;        // 1 near post, -1 far post
   let best = null, bs = -1e9;
   for (let i = 1; i < 11; i++) {
@@ -297,10 +318,12 @@ function crossTarget(S, p, inp) {
     if (t === p || t.st === DOWN) continue;
     const x = t.x + t.vx * 0.7, z = t.z + t.vz * 0.7, gd = Math.abs(gx - x), off = (z - Wd / 2) * side;
     if (gd > 24 * K || Math.abs(off) > 17 * K || hyp(t.x - p.x, t.z - p.z) < 7) continue;
-    const s = Math.min(nearestOpp(S, t).d, 5) * 0.28 - Math.abs(gd - 8 * K) / (14 * K) - Math.abs(off) / (30 * K) + want * off / (9 * K);
+    let s = Math.min(nearestOpp(S, t).d, 5) * 0.28 - Math.abs(gd - 8 * K) / (14 * K) - Math.abs(off) / (30 * K) + want * off / (9 * K);
+    const ang = aim ? Math.acos(clamp(((x - p.x) * inp.mx + (z - p.z) * inp.mz) / (sm * (hyp(x - p.x, z - p.z) || 1)), -1, 1)) : 0; if (ang > 0.75) continue; s -= Math.max(0, ang - 0.42) * 3;
     if (s > bs) { bs = s; best = t; }
   }
   if (best) return { t: best, x: clamp(best.x + best.vx * 0.9, Math.min(gx, gx - d0 * 18 * K), Math.max(gx - d0 * 4 * K, gx - d0 * 18 * K)), z: clamp(best.z + best.vz * 0.7, Wd / 2 - 15 * K, Wd / 2 + 15 * K) };
+  if (aim && Math.abs(Math.atan2(inp.mz, inp.mx) - Math.atan2(Wd / 2 - p.z, gx - d0 * 9 * K - p.x)) > 0.75) return null;       // pointed elsewhere: the ordinary way
   // nobody there yet: hang it up in front of goal and send the closest man
   const x = gx - d0 * 9 * K, z = Wd / 2 + side * (want || -0.4) * 5 * K, id = nearestOutfield(S, p.team, x, z, p.id);
   return id >= 0 ? { t: S.players[id], x, z } : null;
@@ -310,7 +333,8 @@ function doPass(S, p, kind, inp, pw = 0, style = 0) {
   let ax = inp.mx, az = inp.mz; const m = hyp(ax, az);
   if (m > 0.25) { ax /= m; az /= m; } else { ax = p.fx; az = p.fz; }
   const d0 = dir(p.team), vm = (1 + 0.25 * pw) * (style === 1 ? 1.4 : style === 2 ? 1.35 : 1);
-  if (wide(p) && (kind === 'cross' || (kind === 'pass' && style === 1))) { // crossing zone: lofted, low (style 2) or along the ground (style 1)
+  const stick = m > 0.25, back = stick && ax * d0 < -0.25;              // pulled back on purpose: then the direction decides, not the box
+  if (wide(p) && !back && (kind === 'cross' || (kind === 'pass' && style === 1 && (!stick || Math.abs(Wd / 2 - p.z) < 1 || Math.abs(Math.atan2(az, ax) - Math.atan2(Wd / 2 - p.z, oppGoalX(p.team) - d0 * 7 * K - p.x)) < 0.5)))) { // crossing zone: lofted, low (style 2) or along the ground (style 1)
     const c = crossTarget(S, p, inp);
     if (c) {
       kickTo(S, p, { x: c.x, z: c.z }, kind, c.t.id, kind === 'cross' ? (style === 2 ? 1.35 : 1) : 1.35, 'wh');
@@ -327,17 +351,41 @@ function doPass(S, p, kind, inp, pw = 0, style = 0) {
     return;
   }
   const d = hyp(t.x - p.x, t.z - p.z);
+  // Nobody stands where the stick points: play it there all the same when somebody of ours can run on to it first.
+  const high = kind === 'cross' || kind === 'lob';
+  if (stick && ((t.x - p.x) * ax + (t.z - p.z) * az) / d < 0.86) {
+    let best = null, bs = 0.12;
+    for (const R of high ? [14, 19, 25, 32] : [10, 14, 18, 23]) {
+      const x = p.x + ax * R * K, z = p.z + az * R * K; if (x < 3 || x > L - 3 || z < 2 || z > Wd - 2) continue;
+      for (let i = 1; i < 11; i++) { const q = S.players[p.team * 11 + i]; if (q === p || q.st !== OK) continue; const rt = runTime(q, x, z); if (rt > (high ? loftT(R * K) / vm + 0.35 : 1.5)) continue; const s = margin(S, q, x, z) - rt * 0.5 - Math.abs(R - (high ? 22 + 10 * pw : kind === 'pass' ? 14 : 18)) * 0.02 + 0.6; if (s > bs && margin(S, q, x, z) > 0.05) { bs = s; best = { q, x, z }; } }
+    }
+    if (best && high) { kickTo(S, p, { x: best.x, z: best.z }, kind, best.q.id, vm, code); if (style && S.ball.fl) S.ball.fl.hard = 1; best.q.goT = 1.6; return; }
+    if (best) { intoSpace(S, p, best.q, best.x, best.z, 'through', code, vm); if (style && S.ball.fl) S.ball.fl.hard = 1; return; }
+  }
   const lofted = kind === 'cross' || kind === 'lob';
   const T = lofted ? loftT(d) / vm : d / (passV(kind, d) * vm * 0.85);
   // to feet for a pass, into the space ahead for a through ball; the receiver comes to meet it
   let tx = t.x, tz = t.z;
   if (kind === 'pass') { const ld = clamp(T, 0.15, 0.9) * 0.5; tx += t.vx * ld; tz += t.vz * ld; }      // into the path of a moving receiver
   else if (kind === 'cross') { tx += t.vx * T * 0.5; tz += t.vz * T * 0.5; }
+  else if (kind === 'through') { // in front of him, as far as he can be there before anybody else, and no further
+    let ux = d0 + ax * 0.5, uz = az * 0.5; const rv = hyp(t.vx, t.vz); if (rv > 4 && t.vx * d0 > -1) { ux += t.vx / rv * 1.2; uz += t.vz / rv * 1.2; } uz += clamp((Wd / 2 - t.z) / Wd, -0.5, 0.5) * 0.3; const un = hyp(ux, uz) || 1; ux /= un; uz /= un;
+    let bx = t.x, bz = t.z, bs = -1e9;
+    for (const l of [3, 6, 9, 12, 15, 18, 22, 26]) {
+      if (l > (13 + 13 * pw)) break;
+      const x = t.x + ux * l, z = t.z + uz * l; if (x < 4 || x > L - 4 || z < 3 || z > Wd - 3) break;
+      const rt = runTime(t, x, z), late = Math.max(0, rollTime(hyp(x - p.x, z - p.z), 44) - rt), s = Math.min(0.5, margin(S, t, x, z) - late) * 2 + l * (0.035 + 0.05 * pw) - Math.max(0, rt - 1.5) * 0.6;
+      if (s > bs) { bs = s; bx = x; bz = z; }
+    }
+    intoSpace(S, p, t, bx, bz, 'through', code, vm); if (style && S.ball.fl) S.ball.fl.hard = 1; t.goT = 1.6; return;
+  }
   else {
-    // how far to play it in front of him depends on how much room there is ahead
+    // a lobbed one drops where he will be by then, or a step further
     let room = 26;
     for (let i = 0; i < 11; i++) { const o = S.players[(1 - p.team) * 11 + i], fx = (o.x - t.x) * d0, fz = Math.abs(o.z - t.z); if (o.st !== DOWN && fx > 0 && fz < 5 + fx * 0.35) room = Math.min(room, fx); }
-    tx += t.vx * T * 0.8 + d0 * (5 + 0.2 * d) * (1 + 0.6 * pw) * clamp(room / 18, 0.4, 1.15); tz += t.vz * T * 0.8 + clamp((Wd / 2 - tz) * 0.12, -3 * K, 3 * K);
+    const run = Math.max(0, t.vx * d0) * T * 0.8 + (5 + 0.2 * d) * (1 + 0.6 * pw) * clamp(room / 18, 0.4, 1.15);
+    let ux = d0 + ax * 0.9, uz = az * 0.9; const un = hyp(ux, uz); if (un > 0.3) { ux /= un; uz /= un; } else { ux = 0; uz = Math.sign(az); }      // half where the goal is, half where the stick points
+    const far = Math.min(run, t.spr * (T + 0.3)); tx += ux * far; tz += uz * far + t.vz * T * 0.4;
   }
   const edge = kind === 'pass' ? 0.8 : 5;          // balls into space are kept well inside the lines
   kickTo(S, p, { x: clamp(tx, edge, L - edge), z: clamp(tz, Math.min(edge, 3), Wd - Math.min(edge, 3)) }, kind, t.id, vm, code);
@@ -445,7 +493,7 @@ function doShot(S, p, sub, inp, pw = 0, sp = null) {
   S.stats.shots[t]++;
   if (on) fire(S, p, tk, 5);
   S.ev.push(['k', sub, 0, p.id]);
-  b.fl = { k: 'shot', sub, team: t, by: p.id, to: -1, tp: { x: gx, z: aimZ }, air: false, rolled: {}, t: 0, out: 'miss', done: false, curve, sk: on ? tk : '', fx: on ? p.sk.m | (FXK[sub] << 10) : 0 };
+  b.fl = { k: 'shot', sub, team: t, by: p.id, to: -1, tp: { x: gx, z: aimZ }, air: false, rolled: {}, t: 0, out: 'miss', done: false, curve, sk: on ? tk : '', fx: on ? skOf(p, tk).m | (FXK[sub] << 10) : 0 };
 
   // defenders in the way try to block
   const blockBase = ({ shoot: 0.76, power: 0.66, finesse: 0.80, chip: 0.90 })[sub];
@@ -783,7 +831,7 @@ function computeAI(S) {
     }
     // someone out wide near their goal: fill the box (near post, far post, penalty spot)
     if (own && own.team === t && own.role !== 'GK' && wide(own)) {
-      const gx = oppGoalX(t), s = Math.sign(own.z - Wd / 2) || 1, spots = [[6, 4], [6.5, -5], [12, 0]], used = new Set([own.id]);
+      const gx = oppGoalX(t), s = Math.sign(own.z - Wd / 2) || 1, spots = [[6, 4], [6.5, -5], [12, 0], [15, 7]], used = new Set([own.id]);
       for (const [dx, dz] of spots) {
         const x = gx - d0 * dx * K, z = Wd / 2 + s * dz * K; let bi = -1, bd = 1e9;
         for (let i = 1; i < 11; i++) { const q = P[t * 11 + i]; if (used.has(q.id) || q.st !== OK || q.role === 'DF') continue; const d = hyp(q.x - x, q.z - z); if (d < bd) { bd = d; bi = q.id; } }
@@ -1175,7 +1223,7 @@ function stepBall(S, dt) {
         b.vx = Math.cos(a) * s; b.vz = Math.sin(a) * s;
       }
     }
-    if (fl.k !== 'shot' && fl.k !== 'clear' && !(fl.k === 'pass' && fl.to >= 0) && b.y === 0 && b.vy === 0) { // a ball played into space is weighted to slow up around where it was aimed, not run out of play
+    if (fl.k !== 'shot' && fl.k !== 'clear' && !(fl.timed && (fl.tp.x - b.x) * b.vx + (fl.tp.z - b.z) * b.vz > 0) && !(fl.k === 'pass' && fl.to >= 0) && b.y === 0 && b.vy === 0) { // a ball played into space is weighted to slow up around where it was aimed, not run out of play
       const dx = fl.tp.x - b.x, dz = fl.tp.z - b.z, sp = hyp(b.vx, b.vz);
       if (sp > 4 && (hyp(dx, dz) < Math.max(8, sp * 0.35) || dx * b.vx + dz * b.vz < 0)) { const ns = Math.max(4, sp - (6 + 2.2 * sp) * dt); b.vx *= ns / sp; b.vz *= ns / sp; }
     }

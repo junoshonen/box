@@ -1,6 +1,6 @@
 // The computer opponent of the practice match. It plays with the same buttons as a person; the levels differ in how it thinks.
 //  0 easy: slow to react, stands off, hardly tackles, shoots plainly · 1 normal · 2 hard: looks for the best pass, dribbles round people, times tackles
-import { L, Wd, K } from './sim.js?v=24';
+import { L, Wd, K } from './sim.js?v=25';
 
 const hyp = Math.hypot;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -92,8 +92,8 @@ function hard(S, t, m) {
       const body = foes.some((o) => { if (o.role === 'GK') return false; const ax = gx - me.x, az = cz - me.z, n = hyp(ax, az), ox = o.x - me.x, oz = o.z - me.z, al = (ox * ax + oz * az) / n; return al > 0.4 && al < 8 && Math.abs(ox * az - oz * ax) / n < 1.1; });
       const shot = worth(me.x, me.z) * (body ? 0.55 : 1) * (nd < 1.8 ? 0.8 : 1), bar = dg < 12 ? 0.22 : dg < 20 ? 0.2 : 0.17;
       if (shot > bar || (dg < 24 && shot > 0.1 && nd < 3 && rand(m) < 0.25)) {
-        const c = me.sk && me.sk.c, open = Math.abs(gk.z - cz) > 0.4 ? -Math.sign(gk.z - cz) : rand(m) < 0.5 ? 1 : -1, out = Math.abs(gk.x - gx) / K;
-        const k = c === 'pw' ? 'B3r' : c === 'fi' ? 'B3d' : c === 'ch' && out > 2 ? 'B3u' : c === 'ld' ? 'B3' : out > 4.5 ? 'B3u' : dg > 21 ? 'B3r' : dzg > 5 && dg > 9 ? 'B3d' : 'B3';
+        const has = (c) => me.sks.some((k) => k.c === c), open = Math.abs(gk.z - cz) > 0.4 ? -Math.sign(gk.z - cz) : rand(m) < 0.5 ? 1 : -1, out = Math.abs(gk.x - gx) / K;
+        const k = has('pw') ? 'B3r' : has('fi') ? 'B3d' : has('ch') && out > 2 ? 'B3u' : has('ld') ? 'B3' : out > 4.5 ? 'B3u' : dg > 21 ? 'B3r' : dzg > 5 && dg > 9 ? 'B3d' : 'B3';
         inp.mx = m.mx = 0; inp.mz = m.mz = open; inp.acts.push(k + ':' + ((35 + rand(m) * 35) | 0)); m.cool = 24; return;
       }
       // out wide near the line: cross when somebody is in there
@@ -130,7 +130,7 @@ function hard(S, t, m) {
     if (d > 3.2 || !goalSide) inp.spr = true;                            // sprint without the stick runs him down by itself
     else { const dx = own.x + (ogx - own.x) * 0.02 - me.x, dz = own.z - me.z, n = hyp(dx, dz) || 1; inp.mx = dx / n; inp.mz = dz / n; }
     if (m.cool <= 0) {
-      if (d < 3.0 && me.cdT <= 0 && own.imT <= 0 && own.st !== 3) { const c = me.sk && me.sk.c, inB = Math.abs(own.x - ogx) < 17 * K && Math.abs(own.z - cz) < 21 * K; inp.acts.push(c === 'sl' && !inB ? 'D3' : c === 'br' && !inB ? 'Sl' : 'S'); m.cool = 14 + rand(m) * 14; }
+      if (d < 3.0 && me.cdT <= 0 && own.imT <= 0 && own.st !== 3) { const has = (c) => me.sks.some((k) => k.c === c), inB = Math.abs(own.x - ogx) < 17 * K && Math.abs(own.z - cz) < 21 * K; inp.acts.push(has('sl') && !inB ? 'D3' : has('br') && !inB ? 'Sl' : 'S'); m.cool = 14 + rand(m) * 14; }
       else if (d > 9 * K || (!goalSide && d > 4 * K)) { inp.acts.push('D1'); m.cool = 35; }
     }
     return;

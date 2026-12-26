@@ -1,7 +1,7 @@
 // Team building: pick a formation, tap a slot, search a Pokémon, drop it in.
 // Every Pokémon brings its own skill (a move tied to a playstyle), shown with it.
-import { DB, img, typeName, typeColor } from './data.js?v=24';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=24';
+import { DB, img, typeName, typeColor } from './data.js?v=25';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=25';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'pokesoccer.lineup.v1';
@@ -50,8 +50,7 @@ function renderPitch() {
       nm.textContent = DB.byId.get(id).n;
     } else ring.textContent = '+';
     el.append(ring, nm);
-    const k = id && DB.byId.get(id).sk;
-    if (k) { const sk = document.createElement('div'); sk.className = 'sk'; sk.textContent = k.p; sk.style.background = typeColor(k.t); el.append(sk); }
+    for (const k of id ? DB.byId.get(id).sks : []) { const sk = document.createElement('div'); sk.className = 'sk'; sk.textContent = k.p; sk.style.background = typeColor(k.t); el.append(sk); }
     el.onclick = () => openPicker(i);
     pitch.appendChild(el);
   });
@@ -70,7 +69,7 @@ function cell(m) {
   ty.className = 'ty';
   for (const t of m.t) { const i = document.createElement('i'); i.textContent = typeName(t); i.style.background = typeColor(t); ty.appendChild(i); }
   b.append(im, nm, ty);
-  if (m.sk) { const sk = document.createElement('div'); sk.className = 'sk'; sk.textContent = m.sk.n; sk.style.background = typeColor(m.sk.t); const pl = document.createElement('div'); pl.className = 'pl'; pl.textContent = m.sk.p; b.append(sk, pl); }
+  for (const k of m.sks) { const sk = document.createElement('div'); sk.className = 'sk'; sk.textContent = k.n; sk.style.background = typeColor(k.t); const pl = document.createElement('div'); pl.className = 'pl'; pl.textContent = k.p; b.append(sk, pl); }
   b.onclick = () => { state.m[pickSlot] = m.id; save(); closePicker(); renderPitch(); };
   return b;
 }
@@ -79,7 +78,7 @@ function renderList() {
   const q = $('#q').value.trim().toLowerCase();
   const list = $('#plist');
   list.innerHTML = '';
-  const hits = q ? DB.mons.filter((m) => m.n.includes(q) || m.en.includes(q) || String(m.id) === q || (m.sk && (m.sk.n.replace(/ /g, '').includes(q.replace(/ /g, '')) || m.sk.p.replace(/ /g, '').includes(q.replace(/ /g, ''))))) : DB.mons;
+  const hits = q ? DB.mons.filter((m) => m.n.includes(q) || m.en.includes(q) || String(m.id) === q || m.sks.some((k) => k.n.replace(/ /g, '').includes(q.replace(/ /g, '')) || k.p.replace(/ /g, '').includes(q.replace(/ /g, '')))) : DB.mons;
   const frag = document.createDocumentFragment();
   for (const m of hits) frag.appendChild(cell(m));
   list.appendChild(frag);

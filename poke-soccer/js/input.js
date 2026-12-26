@@ -15,9 +15,12 @@ const SW = {
     b3: { u: ['B3u', '칩 슛'], r: ['B3r', '파워 슛'], d: ['B3d', '감아차기'], l: ['B3l!', '페이크'] },
     bS: { u: ['Su!', '개인기'], d: ['Sd!', '개인기'], l: ['Sl!', '개인기'], r: ['Sr!', '개인기'] } },
   def: { b1: {}, b2: {}, b3: {}, bS: { l: ['Sl!', '강한\n태클'] } },
+  fk: { b1: { u: ['B1u', '띄우기'], l: ['B1l', '드리븐\n패스'], r: ['B1r', '드리븐\n띄우기'] }, b2: { u: ['B2u', '로빙\n스루'] }, b3: { u: ['B3u', '칩 슛'], r: ['B3r', '파워 슛'], d: ['B3d', '감아차기'] }, bS: {} },
+  pk: { b1: {}, b2: {}, b3: { u: ['B3u', '칩 슛'], r: ['B3r', '파워 슛'], d: ['B3d', '감아차기'] }, bS: {} }, pkd: { b1: {}, b2: {}, b3: {}, bS: {} },
   ko: { b1: {}, b2: {}, b3: {}, bS: {} }, none: { b1: {}, b2: {}, b3: {}, bS: {} },
 };                                                                      // "!" = happens during the swipe, not on release
-const LABEL = { atk: { b1: '패스', b2: '스루', b3: '슛', bS: '질주\n&\n스킬' }, def: { b1: '변경', b2: '압박 수비', b3: '슬라이딩', bS: '질주\n&\n태클' }, ko: { b1: '킥오프' }, none: {} };
+const LABEL = { atk: { b1: '패스', b2: '스루', b3: '슛', bS: '질주\n&\n스킬' }, def: { b1: '변경', b2: '압박 수비', b3: '슬라이딩', bS: '질주\n&\n태클' }, ko: { b1: '킥오프' }, fk: { b1: '패스', b2: '스루', b3: '슛' }, pk: { b3: '슛' }, pkd: { bS: '다이빙' }, none: {} };
+const KICKS = new Set(['atk', 'fk', 'pk']);                              // modes in which the buttons kick the ball
 
 // the moment the finger really touched, not the moment we got round to it
 const when = (e) => { const n = performance.now(); return e.timeStamp > 0 && e.timeStamp <= n && n - e.timeStamp < 1000 ? e.timeStamp : n; };
@@ -82,7 +85,8 @@ export class Pad {
     if (this.mode === 'def' && k === 'b2') { h.was = this.lprs; this.lprs = false; }
     if (this.mode === 'def') { if (k === 'b1') { this.acts.push('D1'); h.fired = true; } else if (k === 'b3') { this.acts.push('D3'); h.fired = true; } }
     else if (this.mode === 'ko') { this.acts.push('B1'); h.fired = true; }
-    else if (this.mode === 'atk' && k !== 'bS') this.ch = { name: k, t0: h.t0, h };
+    else if (this.mode === 'pkd') { this.acts.push('DV'); h.fired = true; }
+    else if (KICKS.has(this.mode) && k !== 'bS') this.ch = { name: k, t0: h.t0, h };
   }
   move(e) {
     const h = this.held.get(e.pointerId); if (!h || h.fired && h.k !== 'bS') return;
@@ -107,7 +111,7 @@ export class Pad {
     if (h.k === 'bS') { if (!h.done && now - h.t0 < TAP_MS && e.type === 'pointerup' && (h.mode === 'atk' || h.mode === 'def')) this.acts.push('S'); else this.sprOff = performance.now() + 220; }
     if (h.k === 'b2' && h.mode === 'def' && this.mode === 'def' && !h.was && e.type === 'pointerup' && now - h.t0 < 350) this.lprs = true;
     const mine = this.ch && this.ch.h === h; if (mine) this.ch = null;
-    if (!h.fired && mine && e.type === 'pointerup' && this.mode === 'atk') this.kick(h.k, h.dir ? SW.atk[h.k][h.dir][0] : 'B' + h.k[1], h.t0, now);
+    if (!h.fired && mine && e.type === 'pointerup' && KICKS.has(this.mode)) this.kick(h.k, h.dir ? SW[h.mode][h.k][h.dir][0] : 'B' + h.k[1], h.t0, now);
     this.paint();
   }
   kick(k, code, t0, now) { const raw = Math.min(1, (now - t0) / FULL_MS); this.acts.push(code + ':' + Math.round(Math.max(0, (raw - TAP_PART) / (1 - TAP_PART)) * 100)); this.done = { v: raw, t: performance.now(), shot: k === 'b3' && !this.clear }; }
@@ -130,11 +134,12 @@ export class Pad {
       if (down && !e.repeat) {
         if (this.mode === 'ko') this.acts.push('B1');
         else if (this.mode === 'def') { if (k === 'b1') this.acts.push('D1'); else if (k === 'b2') this.kprs = true; else this.acts.push('D3'); }
+        else if (this.mode === 'pkd') this.acts.push('DV');
         else if (a === 'B3l' || a === 'B2d') this.acts.push(a);
-        else if (this.mode === 'atk') { this.kch = { c, t0: now }; this.ch = { name: k, t0: now }; }
+        else if (KICKS.has(this.mode)) { this.kch = { c, t0: now }; this.ch = { name: k, t0: now }; }
       } else if (!down) {
         if (k === 'b2') this.kprs = false;
-        if (this.kch && this.kch.c === c) { if (this.ch && this.mode === 'atk') this.kick(k, a, this.kch.t0, now); this.kch = null; this.ch = null; }
+        if (this.kch && this.kch.c === c) { if (this.ch && KICKS.has(this.mode)) this.kick(k, a, this.kch.t0, now); this.kch = null; this.ch = null; }
       }
       return;
     }
@@ -142,7 +147,7 @@ export class Pad {
     if (c.startsWith('Arrow')) e.preventDefault();
   }
 
-  // mode: 'atk' | 'def' | 'ko' (we may kick off) | 'none';  clear: the shot button is a clearance here
+  // mode: 'atk' | 'def' | 'ko' (we may kick off) | 'fk' free kick | 'pk' penalty | 'pkd' keeper at a penalty | 'none';  clear: the shot button is a clearance here
   setMode(mode, clear) {
     if (this.mode === mode && this.clear === clear) return;
     if (this.mode !== mode && this.ch) this.ch = null;                  // possession changed: whatever was being charged is off
@@ -154,7 +159,7 @@ export class Pad {
     for (const k of KEYS) {
       const el = this.el[k]; let h = null; for (const x of this.held.values()) if (x.k === k) h = x;
       let text = lab[k] || '';
-      if (k === 'b3' && this.mode === 'atk' && this.clear) text = '클리어';
+      if (k === 'b3' && KICKS.has(this.mode) && this.clear) text = '클리어';
       if (h && h.dir && SW[h.mode][k][h.dir]) text = SW[h.mode][k][h.dir][1];
       const sp = el.firstElementChild; if (sp.textContent !== text) sp.textContent = text;
       el.classList.toggle('gone', !lab[k]); if (k === 'b2') el.classList.toggle('on', this.lprs);
@@ -171,6 +176,6 @@ export class Pad {
     for (const h of this.held.values()) { if (h.k === 'bS' && now - h.t0 > HOLD_MS) spr = true; if (h.k === 'b2' && this.mode === 'def') prs = true; }
     if (!spr && this.ch && now < this.sprOff) spr = true;               // moving the thumb from sprint to a kick does not slam the brakes on
     const acts = this.acts; this.acts = [];
-    return { mx, mz, spr, prs, acts };
+    return { mx, mz, spr, prs, chg: !!this.ch, acts };
   }
 }

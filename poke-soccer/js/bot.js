@@ -1,5 +1,5 @@
 // A simple stand-in player. Used for testing (and for trying the game alone with ?bot=1).
-import { L, Wd, K } from './sim.js?v=10';
+import { L, Wd, K } from './sim.js?v=11';
 
 const hyp = Math.hypot;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -13,6 +13,17 @@ export function botInput(S, t, m) {
   const own = b.owner >= 0 ? P[b.owner] : null;
   let mx = 0, mz = 0, spr = false, prs = false, act = null;
   if (S.phase === 'kickoff') { if (S.kick === t && S.phaseT < -0.5) inp.acts.push('B1'); return; }
+  if (S.phase === 'goal') { inp.acts.push('K'); return; }               // no need to watch it again
+  if (S.phase === 'foul') { m.dv = (rand(m) * 3 | 0) - 1; m.wait = 50 + rand(m) * 70; return; }
+  if (S.phase === 'fk' || S.phase === 'pk') {
+    const s = S.set; inp.mx = 0; inp.mz = m.dv || 0; inp.spr = inp.prs = false;
+    if (s.team !== t || --m.wait > 0 || s.run >= 0) return;
+    const r = rand(m);
+    if (s.type === 'pk') inp.acts.push(r < 0.7 ? 'B3:30' : r < 0.85 ? 'B3d:20' : 'B3r:20');
+    else if (s.shot && s.d < 30 * K && r < 0.75) { inp.mz = r < 0.37 ? 1 : -1; inp.acts.push(r < 0.5 ? 'B3d:30' : 'B3:35'); }
+    else { inp.mx = d0; inp.mz = (rand(m) - 0.5) * 1.2; inp.acts.push(s.d < 48 * K ? 'B1u:10' : 'B1'); }
+    return;
+  }
   m.cool--;
   if (own && own.id === me.id) {
     const dxg = Math.abs(gx - me.x) / K, dz = (Wd / 2 - me.z) / K, dg = hyp(dxg, dz);   // distances as on a real pitch

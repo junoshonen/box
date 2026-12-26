@@ -1,7 +1,7 @@
 // Broadcast-style 3D pitch with upright 2D Pokémon (three.js).
 import * as THREE from '../vendor/three.module.min.js';
-import { img } from './data.js?v=10';
-import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD } from './sim.js?v=10';
+import { img } from './data.js?v=11';
+import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=11';
 
 const BLUE = 0x2a6cf0, RED = 0xe63a33, YEL = 0xffe640;
 const BALL_R = 0.36;   // drawn larger than a real ball so it reads on a phone
@@ -264,6 +264,7 @@ export class View {
     this.players = [];
     this.v3 = new THREE.Vector3();
     this.buildStadium();
+    this.buildArena();
     this.buildBall();
     this.fx = new FX(this.scene);
     this.pb = { x: 0, y: 0, z: 0 };
@@ -290,16 +291,17 @@ export class View {
     const farZ = -(Wd + 7.5), x0 = -70, x1 = L + 70, endX = 6.5, nearZ = 46;
     const mk = (a, b, c2, d, wid) => { const m = quad(a, b, c2, d, tex(crowd, [wid / 29.7, slope / 28.9])); m.material.color.setScalar(0.78); sc.add(m); };
     mk([x0, 1.35, farZ], [x1, 1.35, farZ], [x1, 1.35 + rise, farZ - run], [x0, 1.35 + rise, farZ - run], x1 - x0);
-    mk([L + endX, 1.35, nearZ], [L + endX, 1.35, farZ], [L + endX + run, 1.35 + rise, farZ], [L + endX + run, 1.35 + rise, nearZ], nearZ - farZ);
-    mk([-endX, 1.35, farZ], [-endX, 1.35, nearZ], [-endX - run, 1.35 + rise, nearZ], [-endX - run, 1.35 + rise, farZ], nearZ - farZ);
+    const cz = farZ - 62;                                               // the end stands run on behind the far one so that the corners close
+    mk([L + endX, 1.35, nearZ], [L + endX, 1.35, cz], [L + endX + run, 1.35 + rise, cz], [L + endX + run, 1.35 + rise, nearZ], nearZ - cz);
+    mk([-endX, 1.35, cz], [-endX, 1.35, nearZ], [-endX - run, 1.35 + rise, nearZ], [-endX - run, 1.35 + rise, cz], nearZ - cz);
     sc.add(quad([x0, 0, farZ], [x1, 0, farZ], [x1, 1.35, farZ], [x0, 1.35, farZ], null, 0x161b2a));
     sc.add(quad([L + endX, 0, nearZ], [L + endX, 0, farZ], [L + endX, 1.35, farZ], [L + endX, 1.35, nearZ], null, 0x10141f));
     sc.add(quad([-endX, 0, farZ], [-endX, 0, nearZ], [-endX, 1.35, nearZ], [-endX, 1.35, farZ], null, 0x10141f));
     // LED boards
     const bt = boardTexture(), bz = -(Wd + 4.2), bh = 1.35, bx = 4.6;
     sc.add(quad([-bx, 0, bz], [L + bx, 0, bz], [L + bx, bh, bz], [-bx, bh, bz], tex(bt, [3.36 * K * 0.8, 1])));
-    sc.add(quad([L + bx, 0, 8], [L + bx, 0, bz], [L + bx, bh, bz], [L + bx, bh, 8], tex(bt, [2.37 * K * 0.8, 1])));
-    sc.add(quad([-bx, 0, bz], [-bx, 0, 8], [-bx, bh, 8], [-bx, bh, bz], tex(bt, [2.37 * K * 0.8, 1])));
+    sc.add(quad([L + bx, 0, 8], [L + bx, 0, bz], [L + bx, bh, bz], [L + bx, bh, 8], tex(bt, [-2.37 * K * 0.8, 1])));
+    sc.add(quad([-bx, 0, bz], [-bx, 0, 8], [-bx, bh, 8], [-bx, bh, bz], tex(bt, [-2.37 * K * 0.8, 1])));
 
     // goals
     const white = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
@@ -322,6 +324,45 @@ export class View {
     }
   }
 
+  // Upper tiers, roof and floodlights. The stand on the camera's side only appears in the scenes shot from down on the pitch.
+  buildArena() {
+    const crowd = crowdTexture(), far = new THREE.Group(), near = new THREE.Group(); this.near = near; near.visible = false; this.scene.add(far, near);
+    const strip = (g, P, a, b, v0, y0, v1, y1, c0, c1, map, add) => { // a band along a stand from (v0, y0) to (v1, y1), cut at 45 degrees in the corners, shaded from c0 to c1
+      const q = quad(P(a - v0, v0, y0), P(b + v0, v0, y0), P(b + v1, v1, y1), P(a - v1, v1, y1), map), m = q.material, n = q.geometry;
+      n.setAttribute('color', new THREE.Float32BufferAttribute([c0, c0, c0, c1].flat(), 3)); m.vertexColors = true;
+      if (add) { m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false; }
+      g.add(q); return q;
+    };
+    const G3 = (k, t = [1, 1, 1]) => t.map((x) => x * k);
+    const glow = canvas(128, 128), gg = glow.getContext('2d'), gr = gg.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.12, 'rgba(226,238,255,.75)'); gr.addColorStop(0.4, 'rgba(150,185,255,.16)'); gr.addColorStop(1, 'rgba(120,160,255,0)'); gg.fillStyle = gr; gg.fillRect(0, 0, 128, 128);
+    const gm = new THREE.SpriteMaterial({ map: tex(glow), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: true });
+    const lamp = canvas(256, 64), lg = lamp.getContext('2d'); lg.fillStyle = '#10141f'; lg.fillRect(0, 0, 256, 64); lg.fillStyle = '#fff'; for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { lg.beginPath(); lg.arc(16 + i * 32, 16 + j * 32, 12, 0, 7); lg.fill(); }
+    const lt = tex(lamp), lm = new THREE.MeshBasicMaterial({ map: lt, side: THREE.DoubleSide });
+    const cone = canvas(64, 256), cg = cone.getContext('2d'), c1 = cg.createLinearGradient(0, 0, 0, 256); c1.addColorStop(0, 'rgba(200,220,255,.55)'); c1.addColorStop(0.5, 'rgba(180,205,255,.13)'); c1.addColorStop(1, 'rgba(160,190,255,0)'); cg.fillStyle = c1; cg.beginPath(); cg.moveTo(27, 0); cg.lineTo(37, 0); cg.lineTo(64, 256); cg.lineTo(0, 256); cg.fill();
+    const cm = new THREE.SpriteMaterial({ map: tex(cone), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.5 });
+    const board = boardTexture(), ribbon = (back) => tex(board, [back ? -5 : 5, 1]);        // sides whose left end is on the viewer's right carry the lettering the other way round
+    const sides = [[far, (u, v, y) => [u, y, -(Wd + 7.5) - v], -6.5, L + 6.5], [near, (u, v, y) => [u, y, 9.5 + v], -6.5, L + 6.5], [far, (u, v, y) => [L + 6.5 + v, y, u], -(Wd + 7.5), 9.5], [far, (u, v, y) => [-6.5 - v, y, u], -(Wd + 7.5), 9.5]];
+    for (const s of [1, -1]) { const X = (v) => (s > 0 ? L + 6.5 + v : -6.5 - v), m = quad([X(0), 1.35, 46], [X(0), 1.35, 80], [X(56), 30.75, 80], [X(56), 30.75, 46], tex(crowd, [34 / 29.7, 63 / 28.9])); m.material.color.setScalar(0.78); near.add(m); }
+    for (const [i, [g, P, a, b]] of sides.entries()) {
+      const back = i === 1 || i === 3;
+      const len = b - a, rep = (h) => tex(crowd, [(len + 100) / 29.7, h / 14.45]);
+      if (g === near) { strip(g, P, a, b, 0, 0, 0, 1.35, G3(0.09), G3(0.12)); strip(g, P, a, b, 0, 1.35, 56, 30.75, G3(0.85), G3(0.5), rep(63)); strip(g, P, a, b, -1.6, 0, -1.6, 1.35, G3(1), G3(1), ribbon(back)); }
+      strip(g, P, a, b, 49, 27.4, 49, 33, G3(0.05), G3(0.1, [0.8, 0.95, 1.5]));                                   // front of the upper tier
+      strip(g, P, a, b, 48.8, 30.2, 48.8, 32.2, G3(0.9), G3(0.9), ribbon(back));
+      strip(g, P, a, b, 49, 33, 84, 54, G3(0.72), G3(0.34), rep(41));                                               // upper tier
+      strip(g, P, a, b, 84, 54, 84, 62, G3(0.03), G3(0.03));
+      strip(g, P, a, b, 90, 62, 40, 56, G3(0.045, [0.8, 0.95, 1.5]), G3(0.14, [0.8, 0.95, 1.5]));                    // roof, seen from below
+      strip(g, P, a, b, 40, 56, 40, 59.5, G3(0.10, [0.8, 0.95, 1.5]), G3(0.2, [0.8, 0.95, 1.5]));
+      strip(g, P, a, b, 39.9, 56, 39.9, 56.5, G3(1.0), G3(1.0));                                                     // light strip on the edge
+      const n = Math.round((len + 60) / 30);
+      for (let i = 0; i < n; i++) { // floodlights
+        const u = a - 30 + (i + 0.5) * (len + 60) / n, p = P(u, 39.4, 54.6), q = P(u + 1, 39.4, 54.6), m = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.6), lm); m.position.set(...p); m.rotation.y = Math.atan2(-(q[2] - p[2]), q[0] - p[0]); g.add(m);
+        const s = new THREE.Sprite(gm); s.position.set(...P(u, 38.6, 54.6)); s.scale.set(34, 34, 1); g.add(s);
+        const c = new THREE.Sprite(cm); c.center.set(0.5, 1); c.position.set(...P(u, 38, 54.6)); c.scale.set(26, 50, 1); g.add(c);
+      }
+    }
+  }
+
   buildBall() {
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 18, 12), new THREE.MeshBasicMaterial({ map: tex(ballTexture()) }));
     this.scene.add(this.ball);
@@ -331,21 +372,21 @@ export class View {
     // little arrow on the grass showing where the stick points; green while sprinting
     const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array([1.15, 0, 0, -0.55, 0, -0.62, -0.2, 0, 0, 1.15, 0, 0, -0.2, 0, 0, -0.55, 0, 0.62]), 3));
     this.arrow = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, depthWrite: false })); this.arrow.renderOrder = 3; this.arrow.visible = false; this.scene.add(this.arrow);
+    const mc = canvas(128, 128), mg = mc.getContext('2d'); mg.lineWidth = 12; mg.strokeStyle = 'rgba(0,0,0,.45)'; mg.beginPath(); mg.arc(64, 64, 46, 0, 7); mg.stroke(); mg.lineWidth = 8; mg.strokeStyle = '#27f0dc'; mg.beginPath(); mg.arc(64, 64, 46, 0, 7); mg.stroke(); mg.fillStyle = '#27f0dc'; mg.beginPath(); mg.arc(64, 64, 11, 0, 7); mg.fill();
+    this.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(mc), transparent: true, depthTest: false })); this.mark.scale.set(2.6, 2.6, 1); this.mark.renderOrder = 9; this.mark.visible = false; this.scene.add(this.mark);      // where a set-piece shot (or the keeper) is going
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.05; this.ring.renderOrder = 3; this.scene.add(this.ring);
   }
 
   // teams: [[{id, ht} x11], [...]], myTeam: 0 | 1 (team 1 sees the pitch turned round so it also attacks to the right)
   async setTeams(teams, myTeam) {
-    this.mirror = myTeam === 1; this.snap = true;
-    for (const p of this.players) { this.scene.remove(p.g); p.mat.dispose(); for (const t of p.tx) t.dispose(); }
-    this.players = [];
+    const turn = this.turn = (this.turn || 0) + 1, list = [];             // the newest call wins; nothing changes on screen until everybody has arrived
     const shTex = tex(shadowTexture());
     const cache = new Map();
     const get = (id) => {
       if (!cache.has(id)) cache.set(id, Promise.all([loadImage(img(id, 0)), loadImage(img(id, 1))]).then((ims) => ({ ims, box: alphaBox(ims) })).catch(() => null));
       return cache.get(id);
     };
-    for (let t = 0; t < 2; t++) for (let i = 0; i < 11; i++) {
+    for (let t = 0; t < teams.length; t++) for (let i = 0; i < teams[t].length; i++) {
       const mon = teams[t][i], sp = await get(mon.id);
       const g = new THREE.Group();
       const sh = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false }));
@@ -365,9 +406,13 @@ export class View {
       const mat = new THREE.SpriteMaterial({ map: tx[0] || null, color: sp ? 0xffffff : (t === myTeam ? BLUE : RED), alphaTest: 0.5, transparent: false });
       const s = new THREE.Sprite(mat);
       s.center.set(0.5, 0); s.scale.set(w, h, 1); g.add(s);
-      this.scene.add(g);
-      this.players.push({ g, rg, fl, s, mat, tx, crop, h, right: null, frame: 0, ft: Math.random() * 0.3 });
+      list.push({ g, rg, fl, s, mat, tx, crop, h, right: null, frame: 0, ft: Math.random() * 0.3 });
     }
+    const drop = (l) => { for (const p of l) { this.scene.remove(p.g); p.mat.dispose(); for (const t of p.tx) t.dispose(); } };
+    if (turn !== this.turn) { drop(list); return false; }
+    drop(this.players); this.players = list; for (const p of list) this.scene.add(p.g);
+    this.mirror = myTeam === 1; this.snap = true;
+    return true;
   }
 
   setFlip(p, right) {
@@ -394,10 +439,11 @@ export class View {
 
   // vs: { bx, by, bz, owner, ctrl, px[22], pz[22], pf[22] }
   draw(vs, dt, now) {
+    if (this.mirror !== !!vs.flip) { this.mirror = !!vs.flip; this.snap = true; }      // ends changed
     const P = this.players;
     for (let i = 0; i < P.length; i++) {
       const p = P[i], f = vs.pf[i], st = f & 7, x = this.vx(vs.px[i]), z = this.vz(vs.pz[i]);
-      p.g.position.set(x, 0, -z);
+      p.g.visible = st !== OUT; p.g.position.set(x, 0, -z);
       p.rg.material.opacity = f & 256 ? 0.2 : 0.95; p.fl.visible = !(f & 256);
       let right = (f & 8) !== 0; if (this.mirror) right = !right;
       this.setFlip(p, right);
@@ -434,11 +480,16 @@ export class View {
       this.arrow.position.set(P[me].g.position.x + Math.cos(a) * r, 0.06, P[me].g.position.z - Math.sin(a) * r); this.arrow.material.color.setHex(vs.aim.spr ? 0x2bff7a : 0xffffff);
     } else this.arrow.visible = false;
 
+    const tg = vs.target; this.mark.visible = !!tg; if (tg) this.mark.position.set(this.vx(tg.x), tg.y, -this.vz(tg.z));
+
+    if (vs.replay) { this.replayCam(vs, bx, bz, dt); return; }
+    if (this.inReplay) { this.inReplay = false; this.snap = true; } this.near.visible = false;
     // camera: high behind the near touchline, looking down at the ball and following it along and across the pitch
     const k = 1 - Math.exp(-dt * 4.2), half = CAM_D * this.tanH, hero = vs.cele >= 0 && P[vs.cele] ? P[vs.cele].g.position : null;
     let tx = Math.min(L + CAM_OUT - half, Math.max(half - CAM_OUT, bx)), tz = Math.min(Wd - CAM_FAR, Math.max(CAM_NEAR, bz - 5));
-    if (hero) { tx = hero.x - (hero.x > L / 2 ? 6 : -6); tz = -hero.z; }                      // after a goal: close in on the scorer
-    this.camD += ((hero ? 46 : CAM_D) - this.camD) * (1 - Math.exp(-dt * (hero ? 2.6 : 5)));
+    if (hero) { tx = hero.x - 8; tz = -hero.z; }                      // after a goal: close in on the scorer
+    const sp = !hero && vs.sp; if (sp) { tx = this.vx(sp.x); tz = this.vz(sp.z); }          // set pieces near goal: closer
+    this.camD += ((hero ? 46 : sp ? sp.d : CAM_D) - this.camD) * (1 - Math.exp(-dt * (hero || sp ? 2.6 : 5)));
     if (this.snap) { this.camD = CAM_D; this.camX = tx; this.camZ = tz; this.snap = false; }
     this.camX += (tx - this.camX) * k;
     this.camZ += (tz - this.camZ) * k;
@@ -448,10 +499,53 @@ export class View {
     this.r.render(this.scene, this.cam);
   }
 
+  // Home and looking for an opponent, down on the pitch. 'home': the team stands there, the ace in front. 'search': the ace dribbles round
+  // the ground and the camera runs along on the inside, so the stands go by behind him.
+  lobby(kind, ace, now, dt) {
+    const P = this.players, c = this.cam, fov = c.fov, cx = L / 2, cz = Wd / 2; this.mark.visible = this.ring.visible = this.arrow.visible = false; this.near.visible = true;
+    const pose = (p, i) => { p.g.visible = true; p.rg.material.opacity = 0; p.fl.visible = false; p.mat.rotation = 0; p.s.position.y = Math.max(0, Math.sin(now * 0.0032 + i * 1.3)) * 0.07; };
+    if (kind === 'home') {
+      const f = 0.62 + Math.sin(now * 0.00016) * 0.05, dx = Math.sin(f), dz = -Math.cos(f), rx = Math.cos(f), rz = Math.sin(f), X = L * 0.56, Z = -cz + 19; let j = 0;
+      const F0 = 0.62, ax = Math.sin(F0), az = -Math.cos(F0), sx = Math.cos(F0), sz = Math.sin(F0), at = (p, d, s) => p.g.position.set(X + ax * d + sx * s, 0, Z + az * d + sz * s);
+      for (let i = 0; i < P.length; i++) {
+        const p = P[i]; pose(p, i);
+        if (i === ace) { at(p, 13.5, 0); this.setFlip(p, false); this.ball.position.set(p.g.position.x - sx * 1.9 - ax * 0.7, BALL_R, p.g.position.z - sz * 1.9 - az * 0.7); this.ballSh.position.set(this.ball.position.x, 0.035, this.ball.position.z); continue; }
+        const k = j >> 1, side = j % 2 ? 1 : -1; j++; at(p, 16.5 + k * 1.5, side * (4.2 + k * 3.1)); this.setFlip(p, side < 0);
+      }
+      const o = Math.sin(now * 0.00016) * 2.2; c.fov = 33; c.position.set(X - rx * o, 2.5, Z - rz * o); c.updateProjectionMatrix(); c.lookAt(X + ax * 14, 3.05, Z + az * 14);
+    } else {
+      const v = 11.5; this.lap = (this.lap || 0.7) + dt * v / 46; const t = this.lap, x = cx + 54 * Math.cos(t), z = -cz + 29 * Math.sin(t);
+      let hx = -54 * Math.sin(t), hz = 29 * Math.cos(t); const n = Math.hypot(hx, hz); hx /= n; hz /= n;
+      const ix = -(29 * Math.cos(t)), iz = -(54 * Math.sin(t)), m = Math.hypot(ix, iz), sway = Math.sin(now * 0.0005);
+      const px = x + ix / m * 12.5 + hx * (4 + 2.5 * sway), pz = z + iz / m * 12.5 + hz * (4 + 2.5 * sway);
+      for (let i = 0; i < P.length; i++) {
+        const p = P[i]; p.g.visible = i === ace; if (i !== ace) continue;
+        pose(p, i); p.ft += dt; if (p.ft > 0.13) { p.ft = 0; p.frame ^= 1; if (p.tx.length > 1) p.mat.map = p.tx[p.frame]; }
+        p.s.position.y = Math.abs(Math.sin(now * 0.012)) * 0.24; p.mat.rotation = 0; p.g.position.set(x, 0, z);
+        const vx = x - px, vz = z - pz; this.setFlip(p, hx * -vz + hz * vx > 0);
+      }
+      const ph = (now * 0.0021) % 1, off = 2.0 + 1.5 * (ph < 0.3 ? Math.sin(ph / 0.3 * Math.PI / 2) : 1 - (ph - 0.3) / 0.7);
+      this.ball.position.set(x + hx * off, BALL_R, z + hz * off); this.ball.rotation.z -= hx * v * dt / BALL_R; this.ball.rotation.x += hz * v * dt / BALL_R; this.ballSh.position.set(x + hx * off, 0.035, z + hz * off); this.ballSh.scale.setScalar(1);
+      c.fov = 34; c.position.set(px, 2.3, pz); c.updateProjectionMatrix(); c.lookAt(x + hx * 1.2, 3.3, z + hz * 1.2);
+    }
+    this.fx.update(dt); this.r.render(this.scene, c); c.fov = fov; c.updateProjectionMatrix(); this.snap = true;
+  }
+
+  // a goal again: from beside the box, following the ball, close enough to see who does what
+  replayCam(vs, bx, bz, dt) {
+    const gx = this.vx(vs.replay.x), d = gx > L / 2 ? 1 : -1, c = this.cam, fov = c.fov, px = gx - d * 15, pz = -Wd / 2 + 40, py = 10;
+    if (!this.inReplay) { this.inReplay = true; this.near.visible = true; this.rx = bx; this.rz = -bz; }
+    const k = 1 - Math.exp(-dt * 7); this.rx += (bx - this.rx) * k; this.rz += (-bz - this.rz) * k;
+    const far = Math.hypot(this.rx - px, py, this.rz - pz);
+    c.fov = Math.min(38, Math.max(13, 2 * Math.atan(8.5 / far) * 180 / Math.PI)); c.position.set(px, py, pz); c.updateProjectionMatrix(); c.lookAt(this.rx, 1.6 + vs.by * 0.4, this.rz);
+    this.fx.update(dt); this.r.render(this.scene, c);
+    c.fov = fov; c.updateProjectionMatrix();
+  }
+
   // before the match: 'stadium' sweeps over the ground, 'team' looks at one side lined up on the centre spot. t: 0..1
   intro(kind, side, t, now, dt) {
-    const P = this.players, cx = L / 2, cz = Wd / 2; this.ring.visible = this.arrow.visible = false;
-    let j = 0;
+    const P = this.players, cx = L / 2, cz = Wd / 2; this.mark.visible = this.ring.visible = this.arrow.visible = false;
+    this.near.visible = kind === 'stadium'; let j = 0;
     for (let i = 0; i < P.length; i++) {
       const p = P[i], mine = kind === 'team' ? ((i / 11) | 0) === side : true; p.g.visible = mine; if (!mine) continue;
       p.rg.material.opacity = 0; p.fl.visible = false; p.mat.rotation = 0; p.s.position.y = Math.max(0, Math.sin(now * 0.004 + i)) * 0.08;
@@ -465,7 +559,7 @@ export class View {
     this.fx.update(dt); this.r.render(this.scene, c);
     c.fov = fov; c.updateProjectionMatrix(); this.snap = true;
   }
-  ready() { for (const p of this.players) p.g.visible = true; this.snap = true; }
+  ready() { this.near.visible = false; for (const p of this.players) p.g.visible = true; this.snap = true; }
 
   footOf(i) {
     const p = this.players[i]; if (!p) return null;

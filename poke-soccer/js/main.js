@@ -1,16 +1,17 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=26';
-import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=26';
-import * as snd from './sound.js?v=26';
-import { initHowto } from './howto.js?v=26';
-import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=26';
-import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=26';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=26';
-import { PLAY_GROUP } from './skills.js?v=26';
-import * as sim from './sim.js?v=26';
-import { makeBot, botInput } from './bot.js?v=26';
-import { View } from './render.js?v=26';
-import { Pad } from './input.js?v=26';
-import { Net, newCode } from './net.js?v=26';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=27';
+import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=27';
+import { initUpdate } from './update.js?v=27';
+import * as snd from './sound.js?v=27';
+import { initHowto } from './howto.js?v=27';
+import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=27';
+import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=27';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=27';
+import { PLAY_GROUP } from './skills.js?v=27';
+import * as sim from './sim.js?v=27';
+import { makeBot, botInput } from './bot.js?v=27';
+import { View } from './render.js?v=27';
+import { Pad } from './input.js?v=27';
+import { Net, newCode } from './net.js?v=27';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -603,6 +604,10 @@ async function boot() {
   $('#menu').onclick = () => $('#pause').classList.remove('hidden'); $('#resume').onclick = () => $('#pause').classList.add('hidden');
   $('#skip').onclick = () => { if (G && !G.intro && (G.replay || G.phase === 5)) { if (!G.rSkip) { G.rSkip = true; pad.acts.push('K'); } return; } if (!G || !G.intro || G.skipMe) return; G.skipMe = true; if (net) net.send(['skip']); trySkip(); };
   home();
+  // a new version comes in by itself, but never during a match, a search, a login, or while a team is being put together
+  const open = (id) => !$(id).classList.contains('hidden');
+  const back = initUpdate(() => !G && !net && open('#home') && !open('#namebox') && !open('#howto') && !$('#acct').disabled && !(document.activeElement && document.activeElement.tagName === 'INPUT'), () => (open('#cup') ? 'cup' : open('#room') ? 'room' : ''));
+  if (back === 'cup') openCup(); else if (back === 'room') openRoomScreen();
 }
 window.__dbg = { get G() { return G; }, get pad() { return pad; }, get net() { return net; } };   // for automated tests
 boot();

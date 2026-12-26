@@ -1,17 +1,17 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=32';
-import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=32';
-import { initUpdate } from './update.js?v=32';
-import * as snd from './sound.js?v=32';
-import { initHowto } from './howto.js?v=32';
-import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=32';
-import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=32';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=32';
-import { PLAY_GROUP } from './skills.js?v=32';
-import * as sim from './sim.js?v=32';
-import { makeBot, botInput } from './bot.js?v=32';
-import { View } from './render.js?v=32';
-import { Pad } from './input.js?v=32';
-import { Net, newCode } from './net.js?v=32';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=33';
+import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=33';
+import { initUpdate } from './update.js?v=33';
+import * as snd from './sound.js?v=33';
+import { initHowto } from './howto.js?v=33';
+import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=33';
+import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=33';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=33';
+import { PLAY_GROUP } from './skills.js?v=33';
+import * as sim from './sim.js?v=33';
+import { makeBot, botInput } from './bot.js?v=33';
+import { View } from './render.js?v=33';
+import { Pad } from './input.js?v=33';
+import { Net, newCode } from './net.js?v=33';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -248,7 +248,7 @@ async function startMatch(role, teams, seed, lv = 1, x = {}) {
   const g = G = {
     cup: x.cup || null, ranked: !!x.ranked, ranks: x.ranks || [1000, 1000],
     role, my, teams, S: role === 'guest' ? null : S0, bot: role === 'solo' ? makeBot(seed, lv) : null,
-    names: lite.map((t) => t.mons.map((m) => m.n)), speeds: lite.flatMap((t) => t.mons.map((m) => sim.speedsOf(m.s))),
+    names: lite.map((t) => t.mons.map((m) => m.n)), speeds: lite.flatMap((t) => t.mons.map((m) => [...sim.speedsOf(m.s), sim.nimble(m.s, m.ht)])),
     acc: 0, last: performance.now(), snaps: [], offs: [], gin: { mx: 0, mz: 0, spr: false, prs: false }, evq: [], sendAt: 0, lastIn: '',
     pred: { id: -1, x: 0, z: 0, vx: 0, vz: 0, fx: 1, fz: 0 },
     vs: { bx: sim.L / 2, by: 0, bz: sim.Wd / 2, owner: -1, ctrl: -1, opc: -1, press: -1, flip: my === 1, target: null, sp: null, fx: 0, aim: null, cele: -1, px: new Float32Array(22), pz: new Float32Array(22), pf: new Uint16Array(22) },
@@ -376,7 +376,7 @@ function guestFrame(now, dt, r) {
   if (pr.id !== me || st !== 0 || G.phase !== 1 || m < 0.15 || auto || (r.chg && !pr.live)) { pr.lk = null; pr.id = me; pr.x = vs.px[me]; pr.z = vs.pz[me]; pr.vx = pr.vz = 0; pr.live = false; }
   else {
     if (!pr.live) { pr.x = ax; pr.z = az; pr.live = true; }
-    const sp = G.speeds[me], has = La[9] === me, n = Math.max(1e-6, m);
+    const sp = G.speeds[me]; pr.nim = sp[2]; const has = La[9] === me, n = Math.max(1e-6, m);
     const [dx, dz, mm] = sim.aimLock(pr, has && (r.chg || now < G.kickT), mx / n, mz / n, m, dt);      // while a kick is being asked for the stick aims the ball, not the player
     sim.drive(pr, dx, dz, mm, r.spr, has, sp[0], sp[1], La[j + 2] & 128 ? 0.8 : 1, dt);
     pr.x += pr.vx * dt; pr.z += pr.vz * dt;

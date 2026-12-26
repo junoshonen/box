@@ -1,6 +1,6 @@
 // Match simulation. Pure logic (no DOM): the host runs it, and tests run it headless.
 // Team 0 attacks toward +x (its goal is at x=0), team 1 attacks toward -x.
-import { FORMATIONS } from './formations.js?v=32';
+import { FORMATIONS } from './formations.js?v=33';
 
 // The pitch is K times a real one in every direction (goals and boxes too). Players, their speed and their reach are not scaled,
 // so K is how much room there is around each player.
@@ -68,6 +68,8 @@ const gauss = (S) => (rnd(S) + rnd(S) + rnd(S) + rnd(S) - 2) * 1.732;
 // ------------------------------------------------------------------ setup
 // running speeds from the Speed stat (game pace, faster than real life)
 export function speedsOf(s) { const q = clamp((s[5] - 20) / 110, 0, 1); return [6.4 + 1.8 * q, 9.4 + 3.0 * q]; }
+// how quickly he gets going and turns: light and fast ones are nimble, big ones heavy
+export const nimble = (s, ht) => clamp(0.86 + 0.32 * clamp((s[5] - 20) / 110, 0, 1) - 0.07 * (clamp(ht || 1, 0.2, 4) - 1), 0.72, 1.22);
 const loftT = (d) => clamp(0.5 + d / 58, 0.8, 2.0);
 const passV = (kind, d) => clamp((kind === 'through' ? 18 : 16) + 0.38 * d, 18, 44);
 
@@ -77,7 +79,7 @@ function mkPlayer(id, team, i, slot, mon) {
     id, team, i, role: slot.r, hu: slot.u, hv: slot.v,
     x: 0, z: 0, vx: 0, vz: 0, fx: dir(team), fz: 0,
     mid: mon.id, types: mon.t, sks: (mon.sks || []).map((k) => ({ c: k.c, m: k.m, t: k.t, e: -999 })), qsT: 0, qsC: 0, teC: 0, raF: false,
-    jog: sp[0], spr: sp[1],
+    jog: sp[0], spr: sp[1], nim: nimble(s, mon.ht), mass: 0.6 + 0.4 * clamp(mon.ht || 1, 0.2, 4),
     sho: s[1], pas: s[3], dri: (s[5] + s[0]) / 2, tac: s[2], blk: s[4],
     st: OK, stT: 0, cdT: 0, cdS: 0, skT: 0, fkT: 0, imT: 0, kT: 0, tkQ: 0, goT: 0, ovT: 0, dkT: 0, chT: 0, rz: null, sv: null, ht: clamp(mon.ht || 1, 0.2, 4), bigT: 0, ctT: 0, wk: null, slHit: false, bhx: dir(team), bhz: 0, yc: 0, red: false,
     tx: 0, tz: 0, run: false, sprint: false, ph: id * 1.7, dph: 0,
@@ -940,7 +942,10 @@ function gkDistribute(S, gk) {
 }
 
 // ------------------------------------------------------------------ movement
-function steer(p, tvx, tvz, acc) {
+// Legs under the body: at a jog anybody can turn on the spot, the nearer to full speed the wider the turn and the longer it takes to stop.
+const heft = (v, jog) => clamp((v - jog) / 4, 0, 1);
+function steer(p, tvx, tvz, dt) {
+  const acc = 40 * p.nim * (1 - 0.42 * heft(hyp(p.vx, p.vz), p.jog)) * dt;
   let ax = tvx - p.vx, az = tvz - p.vz; const a = hyp(ax, az);
   if (a > acc) { ax *= acc / a; az *= acc / a; }
   p.vx += ax; p.vz += az;
@@ -960,14 +965,24 @@ function meetPoint(p, x, z, vx, vz, v) {
   return [clamp(x + vx * t, 0.5, L - 0.5), clamp(z + vz * t, 0.5, Wd - 0.5)];
 }
 
-// How a player under the thumb moves. Any change of direction is sharp, jogging pace is there at once, and the sprint builds up on top of it.
+// How a player under the thumb moves. At a jog any change of direction is sharp. At speed he has to lean into it: he goes round in a curve
+// and slows down, and to go back the other way he brakes first. The sprint builds up over a second or so.
 // (Also used by the guest to move his own player without waiting for the host.)
 export function drive(o, ux, uz, m, spr, has, jog, fast, k, dt) {
-  if (m < 0.15) { const v = hyp(o.vx, o.vz), n = Math.max(0, v - 52 * dt); if (v > 0) { o.vx *= n / v; o.vz *= n / v; } return; }
+  const v = hyp(o.vx, o.vz), h = heft(v, jog), nim = o.nim || 1;
+  if (m < 0.15) { const n = Math.max(0, v - (52 - 22 * h) * nim * dt); if (v > 0) { o.vx *= n / v; o.vz *= n / v; } return; }
   const top = (spr ? fast * (has ? 0.92 : 1) : jog * (has ? 0.97 : 1)) * (m < 0.5 ? 0.55 : 1) * k;
+  if (h > 0.08) {
+    const c = clamp((o.vx * ux + o.vz * uz) / v, -1, 1), an = Math.acos(c);
+    if (an > 0.12) {
+      const n = Math.max(jog, v - (an > 2 ? 30 : 4 + 10 * Math.sin(an)) * nim * dt), w = an > 2 ? 0 : Math.min(an, (has ? 36 : 42) * nim / v * dt) * Math.sign(o.vx * uz - o.vz * ux || 1);
+      const cw = Math.cos(w), sw = Math.sin(w), x = o.vx / v, z = o.vz / v; o.vx = (x * cw - z * sw) * n; o.vz = (x * sw + z * cw) * n;
+      return;
+    }
+  }
   let al = o.vx * ux + o.vz * uz, px = o.vx - al * ux, pz = o.vz - al * uz;
-  const pe = hyp(px, pz), q = Math.max(0, pe - (has ? 58 : 64) * dt); if (pe > 0) { px *= q / pe; pz *= q / pe; }
-  if (al < top) al = Math.min(top, al + (al < 0 ? 85 : al < jog * 0.95 ? 62 : has ? 9 : 10.5) * dt); else al = Math.max(top, al - 34 * dt);
+  const pe = hyp(px, pz), q = Math.max(0, pe - (has ? 46 : 52) * nim * dt); if (pe > 0) { px *= q / pe; pz *= q / pe; }
+  if (al < top) al = Math.min(top, al + (al < 0 ? 60 * nim : al < jog * 0.95 ? 36 * nim : (has ? 5 : 5.8) * nim) * dt); else al = Math.max(top, al - 34 * dt);
   o.vx = ux * al + px; o.vz = uz * al + pz;
 }
 
@@ -1088,7 +1103,7 @@ function movePlayers(S, dt) {
         const fast = human ? runner(S, p, run, has) : has && has1(p, 'ra') ? p.spr * 1.08 : p.spr;
         const top = (run ? fast : p.jog * 0.85) * (has ? 0.95 : 1) * (p.kT > 0 ? 0.55 : 1) * (chase ? CHASE : 1);
         const sp = d < 0.25 ? 0 : chase ? top : Math.min(top, d * 6);     // a chaser does not ease off as he arrives
-        steer(p, d > 0 ? dx / d * sp : 0, d > 0 ? dz / d * sp : 0, 40 * dt);
+        steer(p, d > 0 ? dx / d * sp : 0, d > 0 ? dz / d * sp : 0, dt);
         p.sprint = run && sp > p.jog;
       }
     }
@@ -1101,7 +1116,7 @@ function movePlayers(S, dt) {
   // keep bodies apart
   for (let i = 0; i < 22; i++) for (let j = i + 1; j < 22; j++) {
     const a = P[i], c = P[j], dx = c.x - a.x, dz = c.z - a.z, d = hyp(dx, dz);
-    if (d < 0.75 && d > 1e-4) { const k = (0.75 - d) / 2 / d; a.x -= dx * k; a.z -= dz * k; c.x += dx * k; c.z += dz * k; }
+    if (d < 0.75 && d > 1e-4) { const g = (0.75 - d) / d / (a.mass + c.mass), ka = g * c.mass, kc = g * a.mass; a.x -= dx * ka; a.z -= dz * ka; c.x += dx * kc; c.z += dz * kc; }      // the heavier one stands his ground
   }
 }
 

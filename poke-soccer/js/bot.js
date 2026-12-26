@@ -1,5 +1,5 @@
 // A simple stand-in player. Used for testing (and for trying the game alone with ?bot=1).
-import { L, Wd, K } from './sim.js?v=16';
+import { L, Wd, K } from './sim.js?v=17';
 
 const hyp = Math.hypot;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

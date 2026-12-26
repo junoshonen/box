@@ -1,12 +1,12 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=16';
-import { initHowto } from './howto.js?v=16';
-import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=16';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=16';
-import * as sim from './sim.js?v=16';
-import { makeBot, botInput } from './bot.js?v=16';
-import { View } from './render.js?v=16';
-import { Pad } from './input.js?v=16';
-import { Net } from './net.js?v=16';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=17';
+import { initHowto } from './howto.js?v=17';
+import { initLineup, getLineup, isFull, drawLineup } from './lineup.js?v=17';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=17';
+import * as sim from './sim.js?v=17';
+import { makeBot, botInput } from './bot.js?v=17';
+import { View } from './render.js?v=17';
+import { Pad } from './input.js?v=17';
+import { Net } from './net.js?v=17';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);

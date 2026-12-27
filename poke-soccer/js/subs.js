@@ -1,5 +1,5 @@
 // Substitutions (five, at three moments of the match) and what the computer's coach does with them.
-import * as sim from './sim.js?v=36';
+import * as sim from './sim.js?v=37';
 
 // may bench player j of team t come on for the one in place i?
 export function canSub(G, t, i, j) {

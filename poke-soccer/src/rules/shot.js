@@ -148,8 +148,8 @@ export function doShot(S, p, sub, inp, pw = 0, sp = null) {
   p.vx *= 0.3;
   p.vz *= 0.3;
   p.skT = p.fkT = 0;
-  S.stats.shots[t]++;
-  const n = noteShot(S, p);
+  if (!S.so) S.stats.shots[t]++; // kicks in the shoot-out are not shots of the match
+  const n = S.so ? -1 : noteShot(S, p);
   if (on) fire(S, p, tk, 5);
   S.ev.push(['k', sub, 0, p.id]);
   b.fl = {
@@ -202,8 +202,10 @@ export function doShot(S, p, sub, inp, pw = 0, sp = null) {
     }
   if (sp && sp.k === 'fk') for (const id of S.set.wall) b.fl.rolled[id] = 1;
   if (!onTarget) return;
-  S.stats.onT[t]++;
-  count(S, p, 'onT');
+  if (!S.so) {
+    S.stats.onT[t]++;
+    count(S, p, 'onT');
+  }
   if (pen) {
     const w = shotPath(S, gk),
       dz = aimZ - gk.z,

@@ -1,6 +1,6 @@
 // Two people in one match: finding each other, the room, and what is sent. The link itself is in src/online (js/online.js):
 // it starts over a public message server, moves to a direct line when there is one, and falls back again when that breaks.
-import { Link, seek } from './online.js?v=36';
+import { Link, seek } from './online.js?v=37';
 
 export const newCode = () => String(1000 + ((crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) * 9000 | 0));
 

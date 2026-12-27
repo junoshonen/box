@@ -90,8 +90,10 @@ function shotFlight(S) {
     fl.done = true;
     const miss = Math.abs(b.z - handOf(gk));
     if (gk.st !== DOWN && fl.fix !== 'goal' && fl.fix !== 'free' && miss <= CATCH) {
-      S.stats.saves[gk.team]++;
-      count(S, gk, 'save');
+      if (!S.so) {
+        S.stats.saves[gk.team]++;
+        count(S, gk, 'save');
+      }
       shotWas(S, fl, 'save');
       S.ev.push(['v', gk.id, 0]);
       if (fl.gs) fire(S, gk, fl.gs);

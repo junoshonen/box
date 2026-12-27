@@ -1,8 +1,8 @@
 // Broadcast-style 3D pitch with upright 2D Pokémon (three.js).
 import * as THREE from '../vendor/three.module.min.js';
-import { styleOf } from './movefx.js?v=36';
-import { img } from './data.js?v=36';
-import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=36';
+import { styleOf } from './movefx.js?v=37';
+import { img } from './data.js?v=37';
+import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=37';
 
 const BLUE = 0x2a6cf0, RED = 0xe63a33, YEL = 0xffe640;
 const BALL_R = 0.36;   // drawn larger than a real ball so it reads on a phone
@@ -271,7 +271,7 @@ export class View {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0a0e1a);
     this.cam = new THREE.PerspectiveCamera(17, 2, 1, 900);
-    this.camX = L / 2; this.camZ = Wd / 2; this.camD = CAM_D; this.snap = true; this.tanH = Math.tan(15.5 * Math.PI / 180);
+    this.far = CAM_D; this.camX = L / 2; this.camZ = Wd / 2; this.camD = CAM_D; this.snap = true; this.tanH = Math.tan(15.5 * Math.PI / 180);
     this.mirror = false;
     this.players = [];
     this.v3 = new THREE.Vector3();
@@ -485,6 +485,8 @@ export class View {
     }
   }
 
+  // height: 0 low, 1 usual, 2 high · quality: 0 low … 2 high
+  setup(height, quality) { this.far = CAM_D * [0.84, 1, 1.18][height]; this.r.setPixelRatio(Math.min(window.devicePixelRatio || 1, [1, 1.5, 2][quality])); if (this.w) this.resize(this.w, this.h); }
   resize(w, h) {
     this.r.setSize(w, h, false);
     this.w = w; this.h = h;
@@ -552,12 +554,12 @@ export class View {
     if (vs.behind) { this.behindCam(vs, bx, bz, dt); return; }
     if (this.inReplay || this.inBehind) { if (this.inBehind) this.cam.updateProjectionMatrix(); this.inReplay = this.inBehind = false; this.snap = true; } this.near.visible = false;
     // camera: high behind the near touchline, looking down at the ball and following it along and across the pitch
-    const k = 1 - Math.exp(-dt * 4.2), half = CAM_D * this.tanH, hero = vs.cele >= 0 && P[vs.cele] ? P[vs.cele].g.position : null;
+    const k = 1 - Math.exp(-dt * 4.2), half = this.far * this.tanH, hero = vs.cele >= 0 && P[vs.cele] ? P[vs.cele].g.position : null;
     let tx = Math.min(L + CAM_OUT - half, Math.max(half - CAM_OUT, bx)), tz = Math.min(Wd - CAM_FAR, Math.max(CAM_NEAR, bz - 5)); if (vs.top) { tx = Math.min(L + CAM_OUT - half, Math.max(half - CAM_OUT, this.vx(vs.top.x))); tz = Math.min(Wd - CAM_FAR, Math.max(CAM_NEAR, this.vz(vs.top.z) - 5)); }
     if (hero) { tx = hero.x - 8; tz = -hero.z; }                      // after a goal: close in on the scorer
     const sp = !hero && !vs.top && vs.sp; if (sp) { tx = this.vx(sp.x); tz = this.vz(sp.z); }          // set pieces near goal: closer
-    this.camD += ((hero ? 46 : sp ? sp.d : CAM_D) - this.camD) * (1 - Math.exp(-dt * (hero || sp ? 2.6 : 5)));
-    if (this.snap) { this.camD = CAM_D; this.camX = tx; this.camZ = tz; this.snap = false; }
+    this.camD += ((hero ? 46 : sp ? sp.d : this.far) - this.camD) * (1 - Math.exp(-dt * (hero || sp ? 2.6 : 5)));
+    if (this.snap) { this.camD = this.far; this.camX = tx; this.camZ = tz; this.snap = false; }
     this.camX += (tx - this.camX) * k;
     this.camZ += (tz - this.camZ) * k;
     this.cam.position.set(this.camX, this.camD * Math.sin(CAM_TILT), -this.camZ + this.camD * Math.cos(CAM_TILT));

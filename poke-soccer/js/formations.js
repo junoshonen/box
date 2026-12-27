@@ -1,1 +1,1 @@
-export { FORMATIONS, FORMS as FORMATION_NAMES } from './sim.js?v=36';
+export { FORMATIONS, FORMS as FORMATION_NAMES } from './sim.js?v=37';

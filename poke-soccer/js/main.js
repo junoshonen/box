@@ -1,19 +1,22 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=36';
-import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon, wonBy } from './modes.js?v=36';
-import { initUpdate } from './update.js?v=36';
-import * as snd from './sound.js?v=36';
-import { initHowto } from './howto.js?v=36';
-import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=36';
-import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=36';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=36';
-import { PLAY_GROUP } from './skills.js?v=36';
-import * as sim from './sim.js?v=36';
-import { advance, aim, flipOf, lockOn, onMatchData, readState } from './play.js?v=36';
-import { delayOf } from './online.js?v=36';
-import { canSub, coach, change } from './subs.js?v=36';
-import { View } from './render.js?v=36';
-import { Pad } from './input.js?v=36';
-import { Net, newCode } from './net.js?v=36';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=37';
+import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon, wonBy } from './modes.js?v=37';
+import { initUpdate } from './update.js?v=37';
+import * as snd from './sound.js?v=37';
+import { initHowto } from './howto.js?v=37';
+import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=37';
+import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=37';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=37';
+import { PLAY_GROUP } from './skills.js?v=37';
+import * as sim from './sim.js?v=37';
+import { advance, aim, flipOf, lockOn, onMatchData, readState } from './play.js?v=37';
+import { delayOf } from './online.js?v=37';
+import { coach, change } from './subs.js?v=37';
+import { drawSubs, openSubs, openTactics } from './bench.js?v=37';
+import { report } from './report.js?v=37';
+import { drawSettings, set } from './settings.js?v=37';
+import { View } from './render.js?v=37';
+import { Pad } from './input.js?v=37';
+import { Net, newCode } from './net.js?v=37';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -135,11 +138,11 @@ function search() {
 }
 
 // ------------------------------------------------------------------ playing a friend: one opens a room, the other types its four digits
-let typed = '';
+let typed = '', invited = '';         // invited: the room of an invitation link, joined once the team is complete
 function openRoomScreen(msg = '') {
   if (!isFull()) { editTeam(); return; }
   if (net) { net.on.closed = () => {}; net.close(); net = null; }
-  typed = ''; $('#room').classList.remove('hidden'); $('#rmsg').textContent = msg; $('#rcode').textContent = ''; $('#rmake').disabled = false; showTyped();
+  typed = ''; $('#room').classList.remove('hidden'); $('#rmsg').textContent = msg; $('#rcode').textContent = ''; $('#rlink').classList.add('hidden'); $('#rmake').disabled = false; showTyped();
 }
 function showTyped() { $('#rtyped').replaceChildren(...[0, 1, 2, 3].map((i) => { const e = document.createElement('b'); e.textContent = typed[i] || ''; return e; })); }
 function roomNet(join) {
@@ -148,13 +151,15 @@ function roomNet(join) {
   const n = net = new Net({
     matched: (role) => { $('#rmsg').textContent = '연결됨'; if (role === 'guest') n.send(['hello', myTeam, getRank().r]); }, data: onNet, fast,
     closed: () => { if (net !== n) return; if (G && !G.over) finish('상대와 연결이 끊겼습니다'); else if (!G) openRoomScreen('연결이 끊겼습니다'); },
-    status: (s, code) => { if (net !== n) return; if (s === 'open') { $('#rcode').textContent = code; $('#rmsg').textContent = '친구를 기다리는 중'; } else { typed = ''; showTyped(); $('#rmsg').textContent = s === 'none' ? '없는 방입니다' : s === 'full' ? '이미 시작한 방입니다' : '연결하지 못했습니다'; } },
+    status: (s, code) => { if (net !== n) return; if (s === 'open') { $('#rcode').textContent = code; $('#rmsg').textContent = '친구를 기다리는 중'; $('#rlink').classList.remove('hidden'); } else { typed = ''; showTyped(); $('#rmsg').textContent = s === 'none' ? '없는 방입니다' : s === 'full' ? '이미 시작한 방입니다' : '연결하지 못했습니다'; } },
   });
   n.ranked = false; goLandscape(); if (join) { $('#rcode').textContent = ''; $('#rmsg').textContent = '연결 중'; $('#rmake').disabled = false; n.joinRoom(join); } else { $('#rmsg').textContent = '방 만드는 중'; $('#rmake').disabled = true; n.openRoom(newCode()); }
 }
 function initRoom() {
   $('#rkeys').replaceChildren(...['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '←'].map((k) => { const b = document.createElement('button'); b.textContent = k; b.className = k ? 'wh' : 'wh none'; b.onclick = () => { if (!k) return; if (k === '←') typed = typed.slice(0, -1); else if (typed.length < 4) typed += k; showTyped(); if (typed.length === 4 && k !== '←') roomNet(typed); }; return b; }));
-  $('#rmake').onclick = () => roomNet(''); $('#rclose').onclick = () => { if (net) { net.on.closed = () => {}; net.close(); net = null; } $('#room').classList.add('hidden'); };
+  $('#rmake').onclick = () => roomNet('');
+  $('#rlink').onclick = async () => { const u = location.origin + location.pathname + '?room=' + $('#rcode').textContent; try { await navigator.clipboard.writeText(u); $('#rmsg').textContent = '링크를 복사했습니다'; } catch (e) { prompt('', u); } };
+  $('#rclose').onclick = () => { if (net) { net.on.closed = () => {}; net.close(); net = null; } $('#room').classList.add('hidden'); };
 }
 
 // ------------------------------------------------------------------ the cup
@@ -235,7 +240,7 @@ function drawBoard(t, op) {
 // ------------------------------------------------------------------ match
 async function startMatch(role, teams, seed, lv = 1, x = {}) {
   const lite = teams.map((t) => ({ f: t.f, press: t.press, line: t.line, mons: t.m.map(monLite) }));
-  const my = role === 'net' && net.role === 'guest' ? 1 : 0, S0 = sim.createMatch(lite, seed); S0.man = [true, role === 'net']; S0.net = role === 'net'; if (x.cup) S0.ko = true;
+  const my = role === 'net' && net.role === 'guest' ? 1 : 0, S0 = sim.createMatch(lite, seed); S0.man = [true, role === 'net']; S0.net = role === 'net'; if (x.cup || (role === 'solo' && set.ko)) S0.ko = true;
   const g = G = {
     cup: x.cup || null, ranked: !!x.ranked, ranks: x.ranks || [1000, 1000],
     role, my, teams, S: S0, bot: role === 'solo' ? sim.makeBot(seed, lv) : null, lock: null, acts: [], heard: false, waitAt: 0, aim: null, pen: null,
@@ -246,7 +251,7 @@ async function startMatch(role, teams, seed, lv = 1, x = {}) {
     half: 1, add: 0, intro: true, skipped: false, skipMe: false, skipOp: false, wake: null, scene: null, mode: '',
     skip() { this.skipped = true; if (this.wake) this.wake(); },
   };
-  if (!view) view = new View($('#cv'), DB);
+  if (!view) { view = new View($('#cv'), DB); view.setup(set.cam, set.q); }
   pad.reset(); fitGame();
   for (const [k, t] of [[0, teams[my]], [1, teams[1 - my]]]) { const a = img(aceOf(t)); for (const p of ['s', 'l', 'r']) { $(`#${p}i${k}`).src = a; $(`#${p}n${k}`).textContent = t.n; } }
   $('#myform').textContent = teams[my].f;
@@ -313,7 +318,7 @@ function onEvent(e) {
   const say = (t) => { G.note = { t: performance.now(), s: t, y: false }; };
   if (e[0] === 'at') { G.add = e[1]; say(`추가시간 ${e[1]}분`); } else if (e[0] === 'so') say(e[2] ? '성공' : '실패');
   else if (e[0] === 'gk8') G.call8 = '8초 초과'; else if (e[0] === 'hb') G.call = { text: '핸드볼', who: '', card: '' };
-  else if (e[0] === 'sb') came(e[1]); else if (e[0] === 'tc') text('#myform', G.S.tac[G.my].f);
+  else if (e[0] === 'sb') came(e[1]); else if (e[0] === 'tc') { text('#myform', G.S.tac[G.my].f); if (e[1] === G.my) G.want = null; }
   if (e[0] === 'g') { G.scorer = Number.isInteger(e[2]) && e[2] >= 0 && e[2] < 22 ? e[2] : -1; G.goalTeam = e[1] === 1 ? 1 : 0; G.goalAt = performance.now(); }
 }
 
@@ -346,13 +351,13 @@ function shootout(S) {
 const text = (id, v) => { if (H[id] !== v) { H[id] = v; $(id).textContent = v; } };
 const flag = (id, cls, on) => { const k = id + cls; if (H[k] !== on) { H[k] = on; $(id).classList.toggle(cls, on); } };
 const put = (id, p, dx = '-50%', dy = '-100%') => { const el = $(id), on = !!p; if (H[id + 'v'] !== on) { H[id + 'v'] = on; el.style.visibility = on ? 'visible' : 'hidden'; } if (p) el.style.transform = `translate(${p.x}px,${p.y}px) translate(${dx},${dy})`; };
-function resetHud() { H = {}; for (const id of ['#goal', '#lower', '#bigno', '#pause', '#board', '#call', '#note', '#rlabel']) $(id).classList.add('hidden'); $('#game').classList.add('pre'); $('#gauge').classList.remove('on'); text('#clock', '00:00'); text('#sc0', '0'); text('#sc1', '0'); }
+function resetHud() { H = {}; for (const id of ['#goal', '#lower', '#bigno', '#pause', '#subs', '#tact', '#board', '#call', '#note', '#rlabel']) $(id).classList.add('hidden'); $('#game').classList.add('pre'); $('#gauge').classList.remove('on'); text('#clock', '00:00'); text('#sc0', '0'); text('#sc1', '0'); }
 
 // Played with a keyboard the touch controls are out of sight; a finger on the screen brings them back.
 let keyboard = false;
 function setKeyboard(v) { if (keyboard !== v) { keyboard = v; $('#app').classList.toggle('kb', v); } }
 // the keys that set off each playstyle
-const KEYS_FOR = { ld: 'D', pw: 'C+D', fi: 'Z+D', ch: 'Q+D', db: 'D', ac: 'D', hd: 'D', tk: 'S', pi: 'Z+S', in: 'W', lb: 'Q+W', wh: 'A', ra: 'E', tr: 'Shift', qs: 'E', an: 'Space', br: 'Space 꾹', sl: 'A', ae: 'D', hd: 'D' };
+const KEYS_FOR = { ld: 'D', pw: 'C+D', fi: 'Z+D', ch: 'Q+D', db: 'D', ac: 'D', hd: 'D', tk: 'S', pi: 'Z+S', in: 'W', lb: 'Q+W', wh: 'A', ra: 'E', tr: 'Shift', qs: 'E', an: 'Space', br: 'Space 꾹', sl: 'A', ae: 'D' };
 // the name under a player, with his playstyle in the colour of the move
 function nameTag(id, i) {
   const kb = id === '#tagname' && keyboard; if (H[id] === i + (kb ? 'k' : '')) return; H[id] = i + (kb ? 'k' : ''); const el = $(id);
@@ -437,7 +442,7 @@ function hud(now) {
     let bd = 1e9; for (let i = 1; i < 11; i++) { const q = my * 11 + i, d = Math.hypot(vs.px[q] - vs.px[vs.owner], vs.pz[q] - vs.pz[vs.owner]); if (q !== vs.ctrl && (vs.pf[q] & 7) === 0 && d < bd) { bd = d; vs.press = q; } }
   }
   hint(mode, me);
-  drawMini();
+  drawMini(); if (G.frames % 20 === 0 && !$('#subs').classList.contains('hidden')) drawSubs();
 }
 
 function frame(now) {
@@ -490,7 +495,7 @@ function record(now) {
 
 function finish(why) {
   if (!G || G.over) return;
-  G.over = true; G.skip(); snd.crowdStop(); $('#pause').classList.add('hidden');
+  G.over = true; G.skip(); snd.crowdStop(); for (const id of ['#pause', '#subs', '#tact', '#setbox']) $(id).classList.add('hidden');
   const S = G.S, a = G.score[G.my], b = G.score[1 - G.my], res = why ? (a > b ? 'w' : a < b ? 'l' : 'd') : S.win < 0 ? 'd' : S.win === G.my ? 'w' : 'l', pens = (t) => S.so.r[t].filter(Boolean).length;
   text('#r0', a); text('#r1', b);
   text('#rtext', why || (res === 'w' ? '승리' : res === 'l' ? '패배' : '무승부') + (S.so ? ` (승부차기 ${pens(G.my)}:${pens(1 - G.my)})` : ''));
@@ -498,12 +503,7 @@ function finish(why) {
   text('#rrank', '');
   if (G.ranked && !G.intro && (!why || why.startsWith('상대'))) { const q = settle(G.ranks[1 - G.my], why || res === 'w' ? 1 : res === 'd' ? 0.5 : 0); text('#rrank', `${tier(q.r)} ${q.r} (${q.d < 0 ? '−' : '+'}${Math.abs(q.d)})`); }
   if (G.cup && !why) { cupResult(G.cup, [a, b, res === 'w' ? 0 : 1], power); text('#rrank', G.cup.out ? ROUNDS[G.cup.res.findIndex((r, k) => G.cup.rounds[k][0] === 0 && wonBy(r[0]) === 1)] + ' 탈락' : cupDone(G.cup) ? '우승!' : ROUNDS[cupRound(G.cup)] + ' 진출'); }
-  const q0 = S.stats, st = ['shots', 'onT', 'poss', 'pass', 'passOk', 'tkWon', 'ints', 'saves', 'foul', 'yel', 'red', 'offs'].map((k) => q0[k]), el = $('#rstats'); el.replaceChildren();
-  if (st) {
-    const m = G.my, v = (k, t) => +st[k][t] || 0, pc = (x, y) => (y ? Math.round(100 * x / y) : 0), P = v(2, 0) + v(2, 1);
-    const rows = [['슛(유효)', [0, 1].map((t) => v(0, t)), [0, 1].map((t) => `${v(0, t)}(${v(1, t)})`)], ['볼 점유율', [0, 1].map((t) => pc(v(2, t), P)), null, '%'], ['패스 성공률', [0, 1].map((t) => pc(v(4, t), v(3, t))), null, '%'], ['태클 성공', [0, 1].map((t) => v(5, t))], ['패스 차단', [0, 1].map((t) => v(6, t))], ['선방', [0, 1].map((t) => v(7, t))], ['파울', [0, 1].map((t) => v(8, t))], ['경고 / 퇴장', [0, 1].map((t) => v(9, t) + v(10, t)), [0, 1].map((t) => `${v(9, t)} / ${v(10, t)}`)], ['오프사이드', [0, 1].map((t) => v(11, t))]];
-    el.innerHTML = rows.map(([n, x, s, u]) => { const mx = Math.max(1, x[0], x[1]), f = (t) => (s ? s[t] : x[t] + (u || '')); return `<div><i style="--w:${Math.round(100 * x[m] / mx)}%"></i><b>${f(m)}</b><span>${n}</span><b>${f(1 - m)}</b><i style="--w:${Math.round(100 * x[1 - m] / mx)}%"></i></div>`; }).join('');
-  }
+  report(G, $('#rtabs'), $('#rstats'));
   show('result'); saveSoon();
 }
 
@@ -521,9 +521,9 @@ async function boot() {
   fitGame(); addEventListener('resize', fitGame);
   try { await loadData(); } catch (e) { show('lineup'); $('#lpitch').textContent = '포켓몬 자료를 불러오지 못했습니다'; return; }
   sim.setTypeChart(DB.chart);
-  pad = new Pad(() => gameRot); try { view = new View($('#cv'), DB); } catch (e) { view = null; }       // no 3D right now: the first screens still work
+  pad = new Pad(() => gameRot); try { view = new View($('#cv'), DB); view.setup(set.cam, set.q); } catch (e) { view = null; }       // no 3D right now: the first screens still work
   fitGame();
-  initLineup(home);
+  initLineup(() => { home(); if (invited && isFull()) { const c = invited; invited = ''; openRoomScreen(); typed = c; showTyped(); roomNet(c); } });
   $('#nick').addEventListener('change', () => { const n = cleanName($('#nick').value); store.set('pokesoccer.name', n); $('#nick').value = n; saveSoon(); });
   initLogin(); $('#nick').addEventListener('blur', () => setTimeout(fitGame, 300));
   initHowto();
@@ -536,14 +536,18 @@ async function boot() {
   // the space bar presses whatever leads on: carry on, next, skip
   const space = (e) => {
     if (e.code !== 'Space' || e.target.tagName === 'INPUT') return; e.preventDefault(); if (e.type === 'keyup' || e.repeat) return;
-    const b = ['#resume', '#again', '#skip'].map($).find((x) => !x.classList.contains('hidden') && x.offsetParent !== null); if (b) b.click();
+    if (['#setbox', '#subs', '#tact'].some((id) => !$(id).classList.contains('hidden'))) return; const b = ['#resume', '#again', '#skip'].map($).find((x) => !x.classList.contains('hidden') && x.offsetParent !== null); if (b) b.click();
   };
   addEventListener('keydown', space); addEventListener('keyup', space);
   setKeyboard(matchMedia('(pointer: fine)').matches);
   addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT') setKeyboard(true); }, true); addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') setKeyboard(false); }, true);
-  // sound and vibration
-  const lab = () => { $$('.sndb').forEach((b) => { b.textContent = snd.soundOn() ? '소리 켬' : '소리 끔'; b.classList.toggle('off', !snd.soundOn()); }); $$('.bzb').forEach((b) => { b.textContent = snd.buzzOn() ? '진동 켬' : '진동 끔'; b.classList.toggle('off', !snd.buzzOn()); b.classList.toggle('hidden', !snd.canBuzz()); }); };
-  $$('.sndb').forEach((b) => { b.onclick = () => { snd.setSound(!snd.soundOn()); lab(); }; }); $$('.bzb').forEach((b) => { b.onclick = () => { snd.setBuzz(!snd.buzzOn()); lab(); }; }); lab();
+  // the menu during a match and the settings
+  const shut = (id) => $(id).classList.add('hidden'), isOpen = (id) => !$(id).classList.contains('hidden');
+  $$('.setb').forEach((b) => { b.onclick = () => { drawSettings($('#setrows'), () => { if (view) view.setup(set.cam, set.q); }); $('#setbox').classList.remove('hidden'); }; });
+  for (const id of ['#setbox', '#subs', '#tact']) $(id + ' .xbtn').onclick = () => shut(id);
+  $('#osubs').onclick = () => { if (G) openSubs(G, (i, j) => { if (G.role === 'solo') bringOn(G.my, i, j); else G.acts.push(`X${i}:${j}`); }); };
+  $('#otact').onclick = () => { if (G) openTactics(G, (a) => G.acts.push(a)); };
+  addEventListener('keydown', (e) => { if (e.code !== 'Escape' || e.repeat) return; const id = ['#setbox', '#subs', '#tact', '#pause', '#picker'].find(isOpen); if (id) shut(id); else if (G && !G.intro && !G.over) $('#pause').classList.remove('hidden'); });
   addEventListener('pointerdown', () => snd.wakeSound(), true); addEventListener('pointerup', () => snd.wakeSound(), true); addEventListener('click', (e) => { if (e.target.closest('button')) snd.tap(); }, true);
   $('#menu').onclick = () => $('#pause').classList.remove('hidden'); $('#resume').onclick = () => $('#pause').classList.add('hidden');
   $('#skip').onclick = () => { if (G && !G.intro && (G.replay || G.phase === 5)) { if (!G.rSkip) { G.rSkip = true; pad.acts.push('K'); } return; } if (!G || !G.intro || G.skipMe) return; G.skipMe = true; if (net) net.send(['skip']); trySkip(); };
@@ -552,6 +556,7 @@ async function boot() {
   const open = (id) => !$(id).classList.contains('hidden');
   const back = initUpdate(() => !G && !net && open('#home') && !open('#namebox') && !open('#howto') && !$('#acct').disabled && !(document.activeElement && document.activeElement.tagName === 'INPUT'), () => (open('#cup') ? 'cup' : open('#room') ? 'room' : ''));
   if (back === 'cup') openCup(); else if (back === 'room') openRoomScreen();
+  const inv = QS.get('room'); if (/^\d{4}$/.test(inv || '')) { history.replaceState(null, '', location.pathname); if (isFull()) { openRoomScreen(); typed = inv; showTyped(); roomNet(inv); } else { invited = inv; editTeam(); } }
 }
 window.__dbg = { get G() { return G; }, get pad() { return pad; }, get net() { return net; } };   // for automated tests
 boot();

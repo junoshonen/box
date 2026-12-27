@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1020">
 <title>포켓몬 축구</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=35">
+<link rel="stylesheet" href="css/style.css?v=36">
 </head>
 <body>
 <div id="app">
@@ -84,10 +84,11 @@
     <div id="board" class="board hidden"><div id="bpitch" class="bpitch"></div><div class="bfoot"><img id="bimg" alt=""><b id="bname"></b><span id="bform"></span></div></div>
     <button id="skip" class="skip hidden" aria-label="건너뛰기">»</button>
     <div id="hud">
-      <div class="top score"><span id="ping" class="ping"></span><i class="sq me"><img id="si0" alt=""></i><b id="sn0" class="sn"></b><span class="snum"><span id="sc0">0</span><i></i><span id="sc1">0</span></span><b id="sn1" class="sn"></b><i class="sq op"><img id="si1" alt=""></i><span id="clock" class="clock">00:00</span></div>
+      <div class="top score"><span id="ping" class="ping"></span><i class="sq me"><img id="si0" alt=""></i><b id="sn0" class="sn"></b><span class="snum"><span id="sc0">0</span><i></i><span id="sc1">0</span></span><b id="sn1" class="sn"></b><i class="sq op"><img id="si1" alt=""></i><span id="clock" class="clock">00:00</span><span id="add" class="add hidden"></span></div>
+      <div id="pens" class="pens hidden"></div>
       <div class="top tright"><span id="myform" class="tform"></span><button id="menu" class="tbtn" aria-label="메뉴"><i></i></button></div>
       <div id="tag" class="tag"><i></i></div>
-      <div id="tagname" class="foot"><b></b><span></span></div>
+      <div id="tagname" class="foot"><b></b><span></span><em class="en"><i></i></em></div>
       <div id="opname" class="foot"><b></b><span></span></div>
       <div id="tag2" class="tag"><i></i></div>
       <div id="mv0" class="mv"></div><div id="mv1" class="mv"></div><div id="mv2" class="mv"></div>
@@ -119,7 +120,6 @@
   </section>
 
 </div>
-<script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=35"></script>
+<script type="module" src="js/main.js?v=36"></script>
 </body>
 </html>

@@ -21,6 +21,7 @@ export function newCup(me, make) {
   const names = NAMES.slice().sort(() => Math.random() - 0.5), teams = [me]; for (let i = 1; i < 16; i++) teams.push({ ...make(lvOf(i)), n: names[i - 1] });
   const c = { teams, rounds: [Array.from({ length: 16 }, (_, i) => i)], res: [], out: false }; store.set('pokesoccer.cup', c); return c;
 }
+export const wonBy = (s) => (s[2] === undefined ? (s[0] > s[1] ? 0 : 1) : s[2]);      // 0 the first team, 1 the second; the third number tells who won the penalties
 export const cupRound = (c) => c.rounds.length - 1;
 export const cupFoe = (c) => c.rounds[cupRound(c)][1];                    // the player is always first in the list
 export const cupDone = (c) => c.rounds.length === 5;
@@ -31,8 +32,8 @@ export function cupResult(c, score, power) {
   let mine = score;
   do {
     const cur = c.rounds[cupRound(c)], res = [], next = [];
-    for (let i = 0; i < cur.length; i += 2) { const s = i === 0 && mine ? mine : simulate(c.teams[cur[i]], c.teams[cur[i + 1]], power); res.push(s); next.push(s[0] > s[1] ? cur[i] : cur[i + 1]); }
-    if (mine && mine[0] < mine[1]) c.out = true; mine = null; c.res.push(res); c.rounds.push(next);
+    for (let i = 0; i < cur.length; i += 2) { const s = i === 0 && mine ? mine : simulate(c.teams[cur[i]], c.teams[cur[i + 1]], power); res.push(s); next.push(cur[i + wonBy(s)]); }
+    if (mine && wonBy(mine) === 1) c.out = true; mine = null; c.res.push(res); c.rounds.push(next);
   } while (c.out && !cupDone(c));
   if (cupDone(c) && !c.out) store.set('pokesoccer.cups', cupsWon() + 1);
   store.set('pokesoccer.cup', c);

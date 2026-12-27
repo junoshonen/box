@@ -1,8 +1,8 @@
 // Broadcast-style 3D pitch with upright 2D Pokémon (three.js).
 import * as THREE from '../vendor/three.module.min.js';
-import { styleOf } from './movefx.js?v=35';
-import { img } from './data.js?v=35';
-import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=35';
+import { styleOf } from './movefx.js?v=36';
+import { img } from './data.js?v=36';
+import { L, Wd, K, RING, GZ0, GZ1, GH, DOWN, SLIDE, DIVE, HOLD, OUT } from './sim.js?v=36';
 
 const BLUE = 0x2a6cf0, RED = 0xe63a33, YEL = 0xffe640;
 const BALL_R = 0.36;   // drawn larger than a real ball so it reads on a phone
@@ -113,6 +113,8 @@ function alphaBox(images) {
 }
 const loadImage = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('img ' + src)); im.src = src; });
 
+
+const picture = (id) => Promise.all([loadImage(img(id, 0)), loadImage(img(id, 1))]).then((ims) => ({ ims, box: alphaBox(ims) })).catch(() => null);
 
 // ------------------------------------------------------------------ type-themed effects
 // All particles are one draw call. Colours are premultiplied so glowing (additive) and solid particles can mix.
@@ -330,6 +332,8 @@ export class View {
     const k = e[0];
     if (k === 'm') { const p = this.players[e[1]]; if (p && this.moves[e[2]]) this.cast(p, e[2]); return; }
     if (k === 'h1') { const p = this.players[e[1]]; if (p) { p.air = 0.42; p.airK = e[3]; if (e[2]) this.fx.burst(this.preset(e[2]), p.g.position.x, e[3] ? 2.2 : 1.1, p.g.position.z, 26); } return; }      // header or volley
+    if (k === 'ac') { const p = this.players[e[1]]; if (p) { p.air = 0.42; p.airK = 0; } return; }
+    if (k === 'bp' || k === 'tip') { const p = this.players[e[1]]; if (p) this.fx.burst(DUST, p.g.position.x, 0.9, p.g.position.z, 5, 0.8); return; }
     if (k === 'k') { const p = this.players[e[3]]; if (!p) return; if (!e[2]) { this.fx.burst(DUST, p.g.position.x, 0.1, p.g.position.z, e[1] === 'power' ? 9 : 4, 0.8); return; } const shot = e[1] === 'shoot' || e[1] === 'power' || e[1] === 'finesse' || e[1] === 'chip'; this.fx.burst(this.preset(e[2]), p.g.position.x, 0.3, p.g.position.z, shot ? 26 : 11, shot ? 1.5 : 0.9); return; }
     if (k === 's' || k === 't' || k === 'b' || k === 'v' || k === 'i' || k === 'a') { const p = this.players[e[1]]; if (!p) return; if (!e[2]) { if (k !== 'a' && k !== 's') this.fx.burst(DUST, p.g.position.x, 0.2, p.g.position.z, 7, 1); return; } this.fx.burst(this.preset(e[2]), p.g.position.x, k === 'a' ? 1.6 : 0.5, p.g.position.z, k === 'v' ? 28 : k === 's' ? 22 : 16, k === 'v' ? 1.6 : 1.1); }
   }
@@ -429,40 +433,43 @@ export class View {
     this.arrow = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, depthWrite: false })); this.arrow.renderOrder = 3; this.arrow.visible = false; this.scene.add(this.arrow);
     const mc = canvas(128, 128), mg = mc.getContext('2d'); mg.lineWidth = 12; mg.strokeStyle = 'rgba(0,0,0,.45)'; mg.beginPath(); mg.arc(64, 64, 46, 0, 7); mg.stroke(); mg.lineWidth = 8; mg.strokeStyle = '#27f0dc'; mg.beginPath(); mg.arc(64, 64, 46, 0, 7); mg.stroke(); mg.fillStyle = '#27f0dc'; mg.beginPath(); mg.arc(64, 64, 11, 0, 7); mg.fill();
     this.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(mc), transparent: true, depthTest: false })); this.mark.scale.set(2.6, 2.6, 1); this.mark.renderOrder = 9; this.mark.visible = false; this.scene.add(this.mark);      // where a set-piece shot (or the keeper) is going
+    this.spot = new THREE.Group(); this.spot.visible = false; this.spot.rotation.x = -Math.PI / 2; this.scene.add(this.spot);      // where a cross from a set piece is meant to come down, and how far it may miss
+    for (const [a, b] of [[0.86, 1], [0, 0.42]]) { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), new THREE.MeshBasicMaterial({ color: 0x27f0dc, transparent: true, opacity: 0.95, depthWrite: false })); m.renderOrder = 3; this.spot.add(m); }
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.05; this.ring.renderOrder = 3; this.scene.add(this.ring);
+  }
+
+  make(mon, sp, mine, shTex) {
+    const g = new THREE.Group();
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.renderOrder = 1; g.add(sh);
+    const rg = new THREE.Mesh(new THREE.RingGeometry(RING - 0.28, RING, 40), new THREE.MeshBasicMaterial({ color: mine ? BLUE : RED, transparent: true, opacity: 0.95, depthWrite: false }));   // drawn at the real tackle size
+    rg.rotation.x = -Math.PI / 2; rg.position.y = 0.04; rg.renderOrder = 2; g.add(rg);
+    const fl = new THREE.Mesh(new THREE.CircleGeometry(RING - 0.28, 32), new THREE.MeshBasicMaterial({ color: mine ? BLUE : RED, transparent: true, opacity: 0.3, depthWrite: false }));
+    fl.position.z = -0.005; fl.renderOrder = 2; rg.add(fl);
+    const h = Math.min(4.4, Math.max(2.1, 1.7 + 1.0 * Math.sqrt(mon.ht || 1)));   // drawn larger than life so they read on a phone
+    let tx = [], w = h * 0.8, crop = null;
+    if (sp) {
+      const [x0, y0, x1, y1] = sp.box, W = sp.ims[0].width, H = sp.ims[0].height;
+      crop = { u: x0 / W, v: 1 - y1 / H, w: (x1 - x0) / W, h: (y1 - y0) / H };
+      w = h * (x1 - x0) / (y1 - y0);
+      tx = sp.ims.map((im) => { const tt = new THREE.Texture(im); tt.colorSpace = THREE.SRGBColorSpace; tt.magFilter = THREE.NearestFilter; tt.minFilter = THREE.LinearFilter; tt.generateMipmaps = false; tt.needsUpdate = true; return tt; });
+    }
+    const mat = new THREE.SpriteMaterial({ map: tx[0] || null, color: sp ? 0xffffff : (mine ? BLUE : RED), alphaTest: 0.5, transparent: false });
+    const s = new THREE.Sprite(mat);
+    s.center.set(0.5, 0); s.scale.set(w, h, 1); g.add(s);
+    return ({ g, rg, fl, s, mat, tx, crop, h, right: null, frame: 0, ft: Math.random() * 0.3 });
+  }
+  // somebody comes on for player i
+  async swap(i, mon, mine) {
+    const sp = await picture(mon.id), old = this.players[i]; if (!old) return; const p = this.make(mon, sp, mine, this.shTex);
+    p.g.position.copy(old.g.position); this.scene.remove(old.g); old.mat.dispose(); for (const t of old.tx) t.dispose(); this.players[i] = p; this.scene.add(p.g);
   }
 
   // teams: [[{id, ht} x11], [...]], myTeam: 0 | 1 (team 1 sees the pitch turned round so it also attacks to the right)
   async setTeams(teams, myTeam) {
     const turn = this.turn = (this.turn || 0) + 1, list = [];             // the newest call wins; nothing changes on screen until everybody has arrived
-    const shTex = tex(shadowTexture());
-    const cache = new Map();
-    const get = (id) => {
-      if (!cache.has(id)) cache.set(id, Promise.all([loadImage(img(id, 0)), loadImage(img(id, 1))]).then((ims) => ({ ims, box: alphaBox(ims) })).catch(() => null));
-      return cache.get(id);
-    };
-    for (let t = 0; t < teams.length; t++) for (let i = 0; i < teams[t].length; i++) {
-      const mon = teams[t][i], sp = await get(mon.id);
-      const g = new THREE.Group();
-      const sh = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false }));
-      sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.renderOrder = 1; g.add(sh);
-      const rg = new THREE.Mesh(new THREE.RingGeometry(RING - 0.28, RING, 40), new THREE.MeshBasicMaterial({ color: t === myTeam ? BLUE : RED, transparent: true, opacity: 0.95, depthWrite: false }));   // drawn at the real tackle size
-      rg.rotation.x = -Math.PI / 2; rg.position.y = 0.04; rg.renderOrder = 2; g.add(rg);
-      const fl = new THREE.Mesh(new THREE.CircleGeometry(RING - 0.28, 32), new THREE.MeshBasicMaterial({ color: t === myTeam ? BLUE : RED, transparent: true, opacity: 0.3, depthWrite: false }));
-      fl.position.z = -0.005; fl.renderOrder = 2; rg.add(fl);
-      const h = Math.min(4.4, Math.max(2.1, 1.7 + 1.0 * Math.sqrt(mon.ht || 1)));   // drawn larger than life so they read on a phone
-      let tx = [], w = h * 0.8, crop = null;
-      if (sp) {
-        const [x0, y0, x1, y1] = sp.box, W = sp.ims[0].width, H = sp.ims[0].height;
-        crop = { u: x0 / W, v: 1 - y1 / H, w: (x1 - x0) / W, h: (y1 - y0) / H };
-        w = h * (x1 - x0) / (y1 - y0);
-        tx = sp.ims.map((im) => { const tt = new THREE.Texture(im); tt.colorSpace = THREE.SRGBColorSpace; tt.magFilter = THREE.NearestFilter; tt.minFilter = THREE.LinearFilter; tt.generateMipmaps = false; tt.needsUpdate = true; return tt; });
-      }
-      const mat = new THREE.SpriteMaterial({ map: tx[0] || null, color: sp ? 0xffffff : (t === myTeam ? BLUE : RED), alphaTest: 0.5, transparent: false });
-      const s = new THREE.Sprite(mat);
-      s.center.set(0.5, 0); s.scale.set(w, h, 1); g.add(s);
-      list.push({ g, rg, fl, s, mat, tx, crop, h, right: null, frame: 0, ft: Math.random() * 0.3 });
-    }
+    const shTex = this.shTex || (this.shTex = tex(shadowTexture())), cache = new Map(), get = (id) => { if (!cache.has(id)) cache.set(id, picture(id)); return cache.get(id); };
+    for (let t = 0; t < teams.length; t++) for (let i = 0; i < teams[t].length; i++) list.push(this.make(teams[t][i], await get(teams[t][i].id), t === myTeam, shTex));
     const drop = (l) => { for (const p of l) { this.scene.remove(p.g); p.mat.dispose(); for (const t of p.tx) t.dispose(); } };
     if (turn !== this.turn) { drop(list); return false; }
     drop(this.players); this.players = list; for (const p of list) this.scene.add(p.g);
@@ -505,10 +512,11 @@ export class View {
       const moving = (f & 16) !== 0;
       let y = 0, rot = 0;
       if (moving && st === 0) { p.ft += dt * ((f & 32) ? 1.5 : 1); if (p.ft > 0.17) { p.ft = 0; p.frame ^= 1; if (p.tx.length > 1) p.mat.map = p.tx[p.frame]; } y = Math.abs(Math.sin(now * 0.012 + i)) * 0.14; }
-      if (st === DOWN) rot = (right ? -1 : 1) * 1.25; else if (st === SLIDE) rot = (right ? -1 : 1) * 0.95; else if (st === DIVE) { rot = (i % 2 ? 1 : -1) * 1.0; if (vs.behind) { const m = z - p.lz; if (Math.abs(m) > 0.01) p.dv = Math.sign(m) * (this.vx(vs.behind.gx) > L / 2 ? 1 : -1); rot = (p.dv || 1) * 1.15; y = 0.35; } } else if (f & 64) rot = Math.sin(now * 0.035) * 0.3;
+      if (st === DOWN) rot = (right ? -1 : 1) * 1.25; else if (st === SLIDE) rot = (right ? -1 : 1) * 0.95; else if (st === DIVE) { rot = (i % 2 ? 1 : -1) * 1.0; if (vs.behind) { const m = z - p.lz; if (Math.abs(m) > 0.01) p.dv = Math.sign(m) * (this.vx(vs.behind.gx) > L / 2 ? 1 : -1); rot = (p.dv || 1) * 1.15; y = 0.35; } } else if (f & 64) rot = Math.sin(now * 0.035) * 0.3; else if (f & 512) rot = (right ? -1 : 1) * 0.16;
       else if (f & 128) { rot = (right ? 1 : -1) * 0.30; y += 0.12; }                       // swinging at the ball
       p.lz = z; if (st === HOLD) y = 0.1;
       if (vs.cele === i) { y = Math.abs(Math.sin(now * 0.011)) * 1.1; rot = Math.sin(now * 0.011) * 0.2; }
+      p.up = (p.up || 0) + ((vs.meet === i ? 1 : 0) - (p.up || 0)) * Math.min(1, dt * 11); if (p.up > 0.02 && !(p.air > 0)) y += p.up * 0.7;      // rising to meet a high ball
       if (p.air > 0) { p.air -= dt; const q = Math.sin(Math.max(0, p.air) / 0.42 * Math.PI); y += q * (p.fly ? 3.4 : p.airK ? 1.5 : 0.8); if (p.air <= 0) p.fly = 0; rot = (right ? 1 : -1) * q * (p.airK ? 0.35 : -0.9); }      // jumps to head it / swings a leg at it
       p.s.position.y = y + (st === DOWN || st === SLIDE ? 0.25 : 0);
       p.mat.rotation = rot;
@@ -538,14 +546,16 @@ export class View {
 
     const tg = vs.target; this.mark.visible = !!tg; if (tg) this.mark.position.set(this.vx(tg.x), tg.y, -this.vz(tg.z));
 
+    const sp0 = vs.top; this.spot.visible = !!sp0; if (sp0) { this.spot.position.set(this.vx(sp0.x), 0.06, -this.vz(sp0.z)); this.spot.children[0].scale.setScalar(Math.max(1, sp0.r * 1.5 || 1)); }
+
     if (vs.replay) { this.replayCam(vs, bx, bz, dt); return; }
     if (vs.behind) { this.behindCam(vs, bx, bz, dt); return; }
     if (this.inReplay || this.inBehind) { if (this.inBehind) this.cam.updateProjectionMatrix(); this.inReplay = this.inBehind = false; this.snap = true; } this.near.visible = false;
     // camera: high behind the near touchline, looking down at the ball and following it along and across the pitch
     const k = 1 - Math.exp(-dt * 4.2), half = CAM_D * this.tanH, hero = vs.cele >= 0 && P[vs.cele] ? P[vs.cele].g.position : null;
-    let tx = Math.min(L + CAM_OUT - half, Math.max(half - CAM_OUT, bx)), tz = Math.min(Wd - CAM_FAR, Math.max(CAM_NEAR, bz - 5));
+    let tx = Math.min(L + CAM_OUT - half, Math.max(half - CAM_OUT, bx)), tz = Math.min(Wd - CAM_FAR, Math.max(CAM_NEAR, bz - 5)); if (vs.top) { tx = Math.min(L + CAM_OUT - half, Math.max(half - CAM_OUT, this.vx(vs.top.x))); tz = Math.min(Wd - CAM_FAR, Math.max(CAM_NEAR, this.vz(vs.top.z) - 5)); }
     if (hero) { tx = hero.x - 8; tz = -hero.z; }                      // after a goal: close in on the scorer
-    const sp = !hero && vs.sp; if (sp) { tx = this.vx(sp.x); tz = this.vz(sp.z); }          // set pieces near goal: closer
+    const sp = !hero && !vs.top && vs.sp; if (sp) { tx = this.vx(sp.x); tz = this.vz(sp.z); }          // set pieces near goal: closer
     this.camD += ((hero ? 46 : sp ? sp.d : CAM_D) - this.camD) * (1 - Math.exp(-dt * (hero || sp ? 2.6 : 5)));
     if (this.snap) { this.camD = CAM_D; this.camX = tx; this.camZ = tz; this.snap = false; }
     this.camX += (tx - this.camX) * k;
@@ -559,7 +569,7 @@ export class View {
   // Home and looking for an opponent, down on the pitch. 'home': the team stands there, the ace in front. 'search': the ace dribbles round
   // the ground and the camera runs along on the inside, so the stands go by behind him.
   lobby(kind, ace, now, dt) {
-    const P = this.players, c = this.cam, fov = c.fov, cx = L / 2, cz = Wd / 2; this.mark.visible = this.ring.visible = this.arrow.visible = false; this.near.visible = true;
+    const P = this.players, c = this.cam, fov = c.fov, cx = L / 2, cz = Wd / 2; this.mark.visible = this.ring.visible = this.arrow.visible = this.spot.visible = false; this.near.visible = true;
     const pose = (p, i) => { p.g.visible = true; p.rg.material.opacity = 0; p.fl.visible = false; p.mat.rotation = 0; p.s.position.y = Math.max(0, Math.sin(now * 0.0032 + i * 1.3)) * 0.07; };
     if (kind === 'home') {
       const f = 0.62 + Math.sin(now * 0.00016) * 0.05, dx = Math.sin(f), dz = -Math.cos(f), rx = Math.cos(f), rz = Math.sin(f), X = L * 0.56, Z = -cz + 19; let j = 0;
@@ -614,7 +624,7 @@ export class View {
 
   // before the match: 'stadium' sweeps over the ground, 'team' looks at one side lined up on the centre spot. t: 0..1
   intro(kind, side, t, now, dt) {
-    const P = this.players, cx = L / 2, cz = Wd / 2; this.mark.visible = this.ring.visible = this.arrow.visible = false;
+    const P = this.players, cx = L / 2, cz = Wd / 2; this.mark.visible = this.ring.visible = this.arrow.visible = this.spot.visible = false;
     this.near.visible = kind === 'stadium'; let j = 0;
     for (let i = 0; i < P.length; i++) {
       const p = P[i], mine = kind === 'team' ? ((i / 11) | 0) === side : true; p.g.visible = mine; if (!mine) continue;

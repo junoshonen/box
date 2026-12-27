@@ -269,3 +269,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .foot > span { display: flex; gap: calc(var(--u) * .5); }
 
 #game.behind #mini { visibility: hidden; }
+
+/* added time, the shoot-out, how much running is left */
+.add { min-width: calc(var(--u) * 8); background: #ffd72e; font-size: calc(var(--u) * 4); font-weight: 900; }
+.pens { position: absolute; left: max(calc(var(--u) * 16.5), env(safe-area-inset-left)); top: calc(var(--u) * 10.4); display: grid; gap: calc(var(--u) * 1); padding: calc(var(--u) * 1.2) calc(var(--u) * 1.8); background: rgba(8, 14, 30, .8); }
+.pens div { display: flex; gap: calc(var(--u) * 1); } .pens div::before { content: ""; width: calc(var(--u) * .9); background: #1d56c9; margin-right: calc(var(--u) * .5); } .pens div + div::before { background: #c43029; }
+.pens i { width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); border-radius: 50%; border: calc(var(--u) * .35) solid rgba(255, 255, 255, .5); } .pens .nw { border-color: #ffd72e; } .pens .ok { background: var(--mint); border-color: var(--mint); } .pens .no { background: #f0453d; border-color: #f0453d; }
+.foot .en { display: block; width: calc(var(--u) * 9); height: calc(var(--u) * .9); margin: calc(var(--u) * .4) auto 0; background: rgba(0, 0, 0, .6); } .foot .en i { display: block; height: 100%; width: 100%; background: var(--mint); }
+.htkeys > b.sub { margin-top: calc(var(--u) * 1); }

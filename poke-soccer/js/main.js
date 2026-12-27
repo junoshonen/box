@@ -1,22 +1,23 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=35';
-import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon } from './modes.js?v=35';
-import { initUpdate } from './update.js?v=35';
-import * as snd from './sound.js?v=35';
-import { initHowto } from './howto.js?v=35';
-import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=35';
-import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=35';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=35';
-import { PLAY_GROUP } from './skills.js?v=35';
-import * as sim from './sim.js?v=35';
-import { makeBot, botInput } from './bot.js?v=35';
-import { View } from './render.js?v=35';
-import { Pad } from './input.js?v=35';
-import { Net, newCode } from './net.js?v=35';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=36';
+import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon, wonBy } from './modes.js?v=36';
+import { initUpdate } from './update.js?v=36';
+import * as snd from './sound.js?v=36';
+import { initHowto } from './howto.js?v=36';
+import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=36';
+import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=36';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=36';
+import { PLAY_GROUP } from './skills.js?v=36';
+import * as sim from './sim.js?v=36';
+import { advance, aim, flipOf, lockOn, onMatchData, readState } from './play.js?v=36';
+import { delayOf } from './online.js?v=36';
+import { canSub, coach, change } from './subs.js?v=36';
+import { View } from './render.js?v=36';
+import { Pad } from './input.js?v=36';
+import { Net, newCode } from './net.js?v=36';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
 const FAST = QS.get('fast') === '1';                 // tests: skip everything before the kick-off
-const TMS = 1000 / 60, DELAY = 3;                    // guest draws the others 3 ticks (50 ms) behind the newest state
 const show = (id) => { $('#stage').classList.toggle('hidden', !['home', 'matching', 'game'].includes(id)); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('hidden', s.id !== id); };
 const $$ = (q) => [...document.querySelectorAll(q)];
 const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
@@ -51,15 +52,15 @@ const cleanTeam = (l) => ({
   n: cleanName(l && l.n),
   f: FORMATION_NAMES.includes(l && l.f) ? l.f : '4-4-2',
   m: Array.from({ length: 11 }, (_, i) => (l && Array.isArray(l.m) && DB.byId.has(l.m[i]) ? l.m[i] : 1)),
+  b: Array.from({ length: 7 }, (_, i) => (l && Array.isArray(l.b) && DB.byId.has(l.b[i]) ? l.b[i] : null)),      // substitutes
+  press: l && [0, 1, 2].includes(l.press) ? l.press : 1, line: l && [0, 1, 2].includes(l.line) ? l.line : 1,
 });
 // The practice opponent: better Pokémon at a higher level, and on hard everybody's skill suits his position.
 const LV = [[0, 420], [400, 520], [490, 999]], FITS = { GK: [4], DF: [3], MF: [1, 2], FW: [0, 2] };
 function randomTeam(lv) {
   const f = FORMATION_NAMES[(Math.random() * FORMATION_NAMES.length) | 0], pool = DB.mons.filter((m) => { const q = total(m.id); return q >= LV[lv][0] && q <= LV[lv][1]; }), used = new Set();
-  return { n: '연습 상대', f, m: FORMATIONS[f].map((slot) => {
-    let c = pool.filter((m) => !used.has(m.id) && (lv < 2 || m.sks.some((k) => FITS[slot.r].includes(PLAY_GROUP(k.c))))); if (!c.length) c = pool;
-    const id = c[(Math.random() * c.length) | 0].id; used.add(id); return id;
-  }) };
+  const pick = (r) => { let c = pool.filter((m) => !used.has(m.id) && (lv < 2 || !r || m.sks.some((k) => FITS[r].includes(PLAY_GROUP(k.c))))); if (!c.length) c = pool; const id = c[(Math.random() * c.length) | 0].id; used.add(id); return id; };
+  return { n: '연습 상대', f, m: FORMATIONS[f].map((slot) => pick(slot.r)), b: Array.from({ length: 7 }, () => pick('')), press: (Math.random() * 3) | 0, line: (Math.random() * 3) | 0 };
 }
 const total = (id) => DB.byId.get(id).s.reduce((a, c) => a + c, 0);
 const aceOf = (t) => t.m.filter(Boolean).reduce((a, c) => (total(c) > total(a) ? c : a), t.m.find(Boolean));
@@ -126,9 +127,9 @@ function search() {
   clearInterval(searchT); tick(); searchT = setInterval(tick, 250);
   net = new Net({
     matched: (role) => { if (role === 'guest') net.send(['hello', myTeam, getRank().r]); },
-    data: onNet,
-    closed: () => { if (G && !G.over) finish('연결이 끊겼습니다'); else if (!G) { net.close(); search(); } },
-    status: (s) => { if (s === 'retry') $('#mtext').textContent = '연결 다시 시도 중...'; },
+    data: onNet, fast,
+    closed: () => { if (G && !G.over) finish('상대와 연결이 끊겼습니다'); else if (!G) { net.close(); search(); } },
+    status: () => {},
   });
   net.ranked = true; net.quickMatch();
 }
@@ -145,8 +146,8 @@ function roomNet(join) {
   if (net) { net.on.closed = () => {}; net.close(); }
   myTeam = cleanTeam({ ...getLineup(), n: store.get('pokesoccer.name', '트레이너') });
   const n = net = new Net({
-    matched: (role) => { $('#rmsg').textContent = '연결됨'; if (role === 'guest') n.send(['hello', myTeam, getRank().r]); }, data: onNet,
-    closed: () => { if (net !== n) return; if (G && !G.over) finish('연결이 끊겼습니다'); else if (!G) openRoomScreen('연결이 끊겼습니다'); },
+    matched: (role) => { $('#rmsg').textContent = '연결됨'; if (role === 'guest') n.send(['hello', myTeam, getRank().r]); }, data: onNet, fast,
+    closed: () => { if (net !== n) return; if (G && !G.over) finish('상대와 연결이 끊겼습니다'); else if (!G) openRoomScreen('연결이 끊겼습니다'); },
     status: (s, code) => { if (net !== n) return; if (s === 'open') { $('#rcode').textContent = code; $('#rmsg').textContent = '친구를 기다리는 중'; } else { typed = ''; showTyped(); $('#rmsg').textContent = s === 'none' ? '없는 방입니다' : s === 'full' ? '이미 시작한 방입니다' : '연결하지 못했습니다'; } },
   });
   n.ranked = false; goLandscape(); if (join) { $('#rcode').textContent = ''; $('#rmsg').textContent = '연결 중'; $('#rmake').disabled = false; n.joinRoom(join); } else { $('#rmsg').textContent = '방 만드는 중'; $('#rmake').disabled = true; n.openRoom(newCode()); }
@@ -164,40 +165,30 @@ function openCup() {
   const chip = (r, i) => { // team i of round r (r = 4: the winner)
     const d = document.createElement('div'), id = c.rounds[r] ? c.rounds[r][i] : undefined, s = c.res[r]; d.className = 'cc'; if (id === undefined) return d;
     const t = c.teams[id], im = document.createElement('img'), b = document.createElement('b'); im.src = img(aceOf(t)); b.textContent = t.n; d.append(im, b); if (id === 0) d.classList.add('me');
-    if (s) { const q = s[i >> 1], e = document.createElement('i'); e.textContent = q[i & 1]; d.append(e); if (q[i & 1] < q[1 - (i & 1)]) d.classList.add('lost'); } return d;
+    if (s) { const q = s[i >> 1], e = document.createElement('i'); e.textContent = q[i & 1]; d.append(e); if (wonBy(q) !== (i & 1)) d.classList.add('lost'); } return d;
   };
   const col = (r, a, b) => { const e = document.createElement('div'); e.className = 'ccol r' + r; for (let i = a; i < b; i += 2) { const p = document.createElement('div'); p.className = 'cpair'; p.append(chip(r, i)); if (r < 4 && i + 1 < b) p.append(chip(r, i + 1)); e.append(p); } return e; };
   const mid = document.createElement('div'); mid.className = 'cmidc'; const w = chip(4, 0); w.classList.add('win'); mid.append(w, chip(3, 0), chip(3, 1));
   $('#cbr').replaceChildren(col(0, 0, 8), col(1, 0, 4), col(2, 0, 2), mid, col(2, 2, 4), col(1, 4, 8), col(0, 8, 16));
   const done = cupDone(c), r = cupRound(c), n = cupsWon();
-  $('#ctitle').textContent = done ? (c.out ? `${ROUNDS[c.res.findIndex((x, k) => c.rounds[k][0] === 0 && x[0][0] < x[0][1])]} 탈락` : '우승!') : ROUNDS[r]; $('#cwon').textContent = n ? `우승 ${n}회` : '';
+  $('#ctitle').textContent = done ? (c.out ? `${ROUNDS[c.res.findIndex((x, k) => c.rounds[k][0] === 0 && wonBy(x[0]) === 1)]} 탈락` : '우승!') : ROUNDS[r]; $('#cwon').textContent = n ? `우승 ${n}회` : '';
   $('#cgo').textContent = done ? '새 대회' : '경기 시작'; $('#cgo').onclick = () => { if (done) { store.set('pokesoccer.cup', null); openCup(); } else start(true, 0, c); };
   $('#cup').classList.remove('hidden');
 }
 
+const fast = (m) => { if (G && G.lock && m[0] === 'i') G.lock.recv(m); };
 function onNet(m) {
-  if (m[0] === 'hello' && net.role === 'host' && !G) {
-    const teams = [myTeam, cleanTeam(m[1])], seed = (Math.random() * 2 ** 31) | 0, ranks = [getRank().r, cleanRank(m[2])];
-    net.send(['start', seed, teams, ranks]);
-    startMatch('host', teams, seed, 1, { ranked: net.ranked, ranks });
-  } else if (m[0] === 'start' && net.role === 'guest' && !G) startMatch('guest', [cleanTeam(m[2][0]), cleanTeam(m[2][1])], m[1], 1, { ranked: net.ranked, ranks: Array.isArray(m[3]) ? m[3].map(cleanRank) : [1000, 1000] });
+  if (m[0] === 'hello' && net.role === 'host' && !G) { // the host starts it, once it knows how slow the line is
+    const n = net, foe = cleanTeam(m[1]), rank = cleanRank(m[2]), t0 = performance.now(), go = () => {
+      if (net !== n || G || !n.live) return; if (n.link.sm.length < 4 && performance.now() - t0 < 8000) { setTimeout(go, 200); return; }
+      const teams = [myTeam, foe], seed = (Math.random() * 2 ** 31) | 0, ranks = [getRank().r, rank], D = delayOf(n.link); n.send(['start', seed, teams, ranks, D]);
+      startMatch('net', teams, seed, 1, { ranked: n.ranked, ranks, D });
+    }; go();
+  } else if (m[0] === 'start' && net.role === 'guest' && !G && Number.isInteger(m[1]) && m[4] >= 2 && m[4] <= 24) startMatch('net', [cleanTeam(m[2][0]), cleanTeam(m[2][1])], m[1], 1, { ranked: net.ranked, ranks: Array.isArray(m[3]) ? m[3].map(cleanRank) : [1000, 1000], D: m[4] | 0 });
   else if (!G) return;
   else if (m[0] === 'skip') { G.skipOp = true; trySkip(); }
   else if (m[0] === 'bye') { if (!G.over) finish('상대가 나갔습니다'); }
-  else if (m[0] === 'i' && G.S) { G.lastNet = performance.now();
-    const g = G.gin; g.mx = +m[1] || 0; g.mz = +m[2] || 0; g.spr = (m[3] & 1) !== 0; g.prs = (m[3] & 2) !== 0; g.chg = (m[3] & 4) !== 0; g.sh = (m[3] & 8) !== 0; g.gk = (m[3] & 16) !== 0;
-    if (Array.isArray(m[4])) for (const a of m[4]) if (typeof a === 'string' && a.length < 12 && G.S.inp[1].acts.length < 8) G.S.inp[1].acts.push(a);
-  } else if (m[0] === 's' && !G.S) {
-    G.lastNet = performance.now();
-    if (m[2]) for (const e of m[2]) onEvent(e);
-    if (m[3]) G.stats = m[3];
-    const sn = G.snaps;
-    if (!sn.length && G.intro) G.skip();                               // the host has started: so do we
-    // the channel is unordered: ignore states older than the newest one
-    if (sn.length && m[1][0] <= sn[sn.length - 1].tick) return;
-    sn.push({ tick: m[1][0], at: performance.now(), a: m[1] });
-    if (sn.length > 60) sn.shift();
-  }
+  else onMatchData(G, m, onEvent, bringOn);
 }
 
 // ------------------------------------------------------------------ before the kick-off
@@ -243,17 +234,16 @@ function drawBoard(t, op) {
 
 // ------------------------------------------------------------------ match
 async function startMatch(role, teams, seed, lv = 1, x = {}) {
-  const lite = teams.map((t) => ({ f: t.f, mons: t.m.map(monLite) }));
-  const my = role === 'guest' ? 1 : 0, S0 = sim.createMatch(lite, seed); if (x.cup) S0.ko = true;
+  const lite = teams.map((t) => ({ f: t.f, press: t.press, line: t.line, mons: t.m.map(monLite) }));
+  const my = role === 'net' && net.role === 'guest' ? 1 : 0, S0 = sim.createMatch(lite, seed); S0.man = [true, role === 'net']; S0.net = role === 'net'; if (x.cup) S0.ko = true;
   const g = G = {
     cup: x.cup || null, ranked: !!x.ranked, ranks: x.ranks || [1000, 1000],
-    role, my, teams, S: role === 'guest' ? null : S0, bot: role === 'solo' ? makeBot(seed, lv) : null,
-    names: lite.map((t) => t.mons.map((m) => m.n)), speeds: lite.flatMap((t) => t.mons.map((m) => [...sim.speedsOf(m.s), sim.nimble(m.s, m.ht)])),
-    acc: 0, last: performance.now(), snaps: [], offs: [], gin: { mx: 0, mz: 0, spr: false, prs: false }, evq: [], sendAt: 0, lastIn: '',
-    pred: { id: -1, x: 0, z: 0, vx: 0, vz: 0, fx: 1, fz: 0 },
-    vs: { bx: sim.L / 2, by: 0, bz: sim.Wd / 2, owner: -1, ctrl: -1, opc: -1, press: -1, flip: my === 1, target: null, sp: null, fx: 0, aim: null, cele: -1, px: new Float32Array(22), pz: new Float32Array(22), pf: new Uint16Array(22) },
-    time: sim.MATCH_SECONDS, phase: 0, cd: 3, score: [0, 0], lastTeam: my, over: false, endAt: 0, ready: false, lastNet: performance.now() + 60000, scorer: -1, goalAt: 0, stats: null, kicker: -1, set: 0, setTeam: 0, call: null, mv: [0, 1, 2].map(() => ({ id: -1, t: -1e9, m: null })), rec: [], replay: false, rSkip: false, kickT: 0, frames: 0,
-    intro: true, skipped: false, skipMe: false, skipOp: false, wake: null, scene: null, mode: '',
+    role, my, teams, S: S0, bot: role === 'solo' ? sim.makeBot(seed, lv) : null, lock: null, acts: [], heard: false, waitAt: 0, aim: null, pen: null,
+    on: teams.map((t) => t.m.slice()), bench: teams.map((t) => t.b.slice()), used: new Set(), coming: {}, past: [],      // who is on the pitch, who can come on
+    acc: 0, last: performance.now(),
+    vs: { bx: sim.L / 2, by: 0, bz: sim.Wd / 2, owner: -1, ctrl: -1, opc: -1, press: -1, meet: -1, top: null, flip: my === 1, target: null, sp: null, fx: 0, aim: null, cele: -1, px: new Float32Array(22), pz: new Float32Array(22), pf: new Uint16Array(22) },
+    time: sim.MATCH_SECONDS, phase: 0, cd: 3, score: [0, 0], lastTeam: my, over: false, endAt: 0, ready: false, scorer: -1, goalAt: 0, stats: null, kicker: -1, set: 0, setTeam: 0, call: null, mv: [0, 1, 2].map(() => ({ id: -1, t: -1e9, m: null })), rec: [], replay: false, rSkip: false, kickT: 0, frames: 0,
+    half: 1, add: 0, intro: true, skipped: false, skipMe: false, skipOp: false, wake: null, scene: null, mode: '',
     skip() { this.skipped = true; if (this.wake) this.wake(); },
   };
   if (!view) view = new View($('#cv'), DB);
@@ -261,15 +251,16 @@ async function startMatch(role, teams, seed, lv = 1, x = {}) {
   for (const [k, t] of [[0, teams[my]], [1, teams[1 - my]]]) { const a = img(aceOf(t)); for (const p of ['s', 'l', 'r']) { $(`#${p}i${k}`).src = a; $(`#${p}n${k}`).textContent = t.n; } }
   $('#myform').textContent = teams[my].f;
   resetHud();
+  if (role === 'net') lockOn(g, net.link, x.D);
   if (role === 'solo' && FAST) g.skipped = true;
-  readState(S0);
+  readState(g);
   const loaded = view.setTeams(lite.map((t) => t.mons), my);
   loaded.then(() => { if (G === g) { lob.key = ''; g.ready = true; if (g.intro && !g.scene) g.scene = { k: 'search', side: my, t0: performance.now(), ms: 1e9, ace: teams[my].m.indexOf(aceOf(teams[my])) + my * 11 }; g.last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); } });
   if (!(FAST && role === 'solo')) await prematch(g, teams, loaded);
   await loaded;
   if (G !== g || g.over) return;
   $('#board').classList.add('hidden'); $('#skip').classList.add('hidden');
-  g.intro = false; g.scene = null; g.last = performance.now(); g.acc = 0; g.lastNet = performance.now() + 6000;
+  g.intro = false; g.scene = null; g.last = performance.now(); g.acc = 0;
   $('#game').appendChild($('#skip')); view.ready(); show('game'); fitGame();
 }
 
@@ -285,7 +276,10 @@ function hear(e) {
   else if (k === 'i') { snd.catchBall(pan); if (mine) snd.shake(18); }
   else if (k === 'm' && DB.moves[e[2]]) { const t = DB.types[DB.moves[e[2]].t]; snd.move(t ? t.en : 'normal', pan); if (mine) snd.shake(28); }
   else if (k === 'f') { snd.whistle('foul'); snd.swell(0.35, 0.8); snd.shake([40, 40, 40]); }
-  else if (k === 'o') snd.whistle('foul');
+  else if (k === 'o' || k === 'hb' || k === 'gk8') snd.whistle('foul');
+  else if (k === 'bp' || k === 'wd') { snd.tackle(pan); if (mine) snd.shake(12); }
+  else if (k === 'so') { if (e[2]) { snd.net(); snd.roar(); } else snd.groan(); }
+  else if (k === 'ac') snd.kick(0.8, pan);
   else if (k === 'g') { snd.net(); snd.roar(); snd.shake(e[1] === my ? [90, 60, 90, 60, 260] : [180]); }
   else if (k === 'h') snd.whistle('half');
   else if (k === 'e') { snd.whistle('end'); snd.swell(0.7, 2); }
@@ -299,6 +293,11 @@ function listen() {
   snd.crowdTick(Math.abs(vs.bx / sim.L * 2 - 1), G.phase === 1);
 }
 
+const nameOf = (i) => DB.byId.get(G.on[(i / 11) | 0][i % 11]).n;
+// a substitution: asked for now, carried out by the rules when the ball is dead
+const bringOn = (t, i, j) => change(G, t, i, j, monLite);
+function came(id) { const t = (id / 11) | 0, i = id % 11, q = G.coming[id]; if (!q) return; delete G.coming[id]; const old = G.on[t][i]; G.past.push(old); G.on[t][i] = q.id; G.note = { t: performance.now(), s: `교체 ${DB.byId.get(old).n} → ${DB.byId.get(q.id).n}`, y: false }; H['#tagname'] = H['#opname'] = H.hint = ''; if (view) view.swap(id, monLite(q.id), t === G.my); }
+
 function onEvent(e) {
   if (!(G && G.intro)) hear(e);
   if (view && !(G && G.intro)) view.event(e);
@@ -308,86 +307,14 @@ function onEvent(e) {
   if (e[0] === 'k' && G.vs.behind && ['shoot', 'power', 'finesse', 'chip'].includes(e[1])) G.behindTill = performance.now() + 1500;
   if (e[0] === 'f' || e[0] === 'o') { // whistle: what for, who, and the card
     const id = Number.isInteger(e[1]) && e[1] >= 0 && e[1] < 22 ? e[1] : 0, c = e[0] === 'f' ? e[3] : 0;
-    G.call = { text: e[0] === 'o' ? '오프사이드' : e[4] ? '페널티킥' : '파울', who: G.names[(id / 11) | 0][id % 11], card: c === 1 ? 'y' : c === 2 ? 'r' : c === 3 ? 'y yr' : '' };
+    G.call = { text: e[0] === 'o' ? '오프사이드' : e[4] ? '페널티킥' : '파울', who: nameOf(id), card: c === 1 ? 'y' : c === 2 ? 'r' : c === 3 ? 'y yr' : '' };
   }
-  if (e[0] === 'w' || e[0] === 'y') { const id = Number.isInteger(e[1]) && e[1] >= 0 && e[1] < 22 ? e[1] : 0; G.note = { t: performance.now(), s: e[0] === 'w' ? '어드밴티지' : G.names[(id / 11) | 0][id % 11], y: e[0] === 'y' }; }
+  if (e[0] === 'w' || e[0] === 'y') { const id = Number.isInteger(e[1]) && e[1] >= 0 && e[1] < 22 ? e[1] : 0; G.note = { t: performance.now(), s: e[0] === 'w' ? '어드밴티지' : nameOf(id), y: e[0] === 'y' }; }
+  const say = (t) => { G.note = { t: performance.now(), s: t, y: false }; };
+  if (e[0] === 'at') { G.add = e[1]; say(`추가시간 ${e[1]}분`); } else if (e[0] === 'so') say(e[2] ? '성공' : '실패');
+  else if (e[0] === 'gk8') G.call8 = '8초 초과'; else if (e[0] === 'hb') G.call = { text: '핸드볼', who: '', card: '' };
+  else if (e[0] === 'sb') came(e[1]); else if (e[0] === 'tc') text('#myform', G.S.tac[G.my].f);
   if (e[0] === 'g') { G.scorer = Number.isInteger(e[2]) && e[2] >= 0 && e[2] < 22 ? e[2] : -1; G.goalTeam = e[1] === 1 ? 1 : 0; G.goalAt = performance.now(); }
-}
-
-function readState(S) {
-  const vs = G.vs, b = S.ball;
-  vs.bx = b.x; vs.by = b.y; vs.bz = b.z; vs.owner = b.owner; vs.ctrl = S.ctrl[G.my]; vs.opc = S.ctrl[1 - G.my]; vs.fx = b.owner < 0 && b.fl ? b.fl.fx : 0;
-  vs.flip = (G.my === 1) !== (S.side === 1); G.set = sim.setCode(S); G.setTeam = S.set ? S.set.team : 0;
-  for (let i = 0; i < 22; i++) { const p = S.players[i]; vs.px[i] = p.x; vs.pz[i] = p.z; vs.pf[i] = sim.flagsOf(S, p); }
-  G.time = S.time; G.phase = sim.PHASES.indexOf(S.phase); G.score[0] = S.score[0]; G.score[1] = S.score[1];
-  G.cd = S.phase === 'kickoff' ? (S.phaseT <= 0 ? -1 - S.kick : S.count ? Math.ceil(S.phaseT) : 0) : 0; G.half = S.half;
-}
-
-function hostFrame(dt, r) {
-  const S = G.S;
-  G.acc += dt;
-  for (const act of r.acts) S.inp[G.my].acts.push(act);      // fast screens draw more often than the match is calculated: presses wait here for the next step
-  let n = 0;
-  while (G.acc >= sim.DT && n < 6) {
-    G.acc -= sim.DT; n++;
-    const a = S.inp[G.my], f = (G.my === 1) !== (S.side === 1) ? -1 : 1;      // after half time the picture is turned round, and the stick with it
-    a.mx = r.mx * f; a.mz = r.mz * f; a.spr = r.spr; a.prs = r.prs; a.chg = r.chg; a.sh = r.sh; a.gk = r.gk;
-    S.hum[G.my] = true; S.hum[1 - G.my] = !G.bot;
-    if (G.bot) botInput(S, 1, G.bot);
-    else { const g = G.gin, o = S.inp[1]; o.mx = g.mx; o.mz = g.mz; o.spr = g.spr; o.prs = g.prs; o.chg = g.chg; o.sh = g.sh; o.gk = !!g.gk; }
-    sim.step(S);
-    for (const e of S.ev) { onEvent(e); G.evq.push(e); }
-    S.ev.length = 0;
-    if (net && G.role === 'host') { const m = ['s', sim.snapshot(S), G.evq.length ? G.evq : 0]; if (S.phase === 'end') m.push(shortStats(S)); net.send(m); G.evq = []; } else G.evq.length = 0;
-  }
-  if (n === 6) G.acc = 0;
-  readState(S);
-  // between two steps everything is moved on a little, so that it stays smooth on fast screens
-  const vs = G.vs, k = G.acc;
-  if (S.phase === 'play' && k > 0) { for (let i = 0; i < 22; i++) { const p = S.players[i]; vs.px[i] += p.vx * k; vs.pz[i] += p.vz * k; } const b = S.ball; vs.bx += b.vx * k; vs.bz += b.vz * k; if (b.owner < 0 && b.y > 0) vs.by = Math.max(0, vs.by + b.vy * k); }
-  if (S.phase === 'end') G.stats = shortStats(S);
-}
-const shortStats = (S) => { const s = S.stats; return ['shots', 'onT', 'poss', 'pass', 'passOk', 'tkWon', 'ints', 'saves', 'foul', 'yel', 'red', 'offs'].map((k) => [s[k][0], s[k][1]]); };
-
-function guestFrame(now, dt, r) {
-  // send what I am doing (my view is turned round, so flip it back)
-  const f = G.vs.flip ? -1 : 1, mx = f * Math.round(r.mx * 100) / 100, mz = f * Math.round(r.mz * 100) / 100, fl = (r.spr ? 1 : 0) | (r.prs ? 2 : 0) | (r.chg ? 4 : 0) | (r.sh ? 8 : 0) | (r.gk ? 16 : 0), key = mx + ',' + mz + ',' + fl;
-  if (r.acts.some((a) => a[0] === 'B')) G.kickT = now + 120;
-  if (r.acts.length || key !== G.lastIn || now > G.sendAt) { net.send(['i', mx, mz, fl, r.acts]); G.lastIn = key; G.sendAt = now + 50; }
-  const sn = G.snaps, vs = G.vs;
-  if (!sn.length) return;
-  const last = sn[sn.length - 1];
-  G.offs.push(last.at - last.tick * TMS); if (G.offs.length > 90) G.offs.shift();
-  const off = Math.min(...G.offs);
-  const rt = (now - off) / TMS - DELAY;
-  let i = sn.length - 1; while (i > 0 && sn[i].tick > rt) i--;
-  const A = sn[i].a, B = (sn[i + 1] || sn[i]).a;
-  const k = B === A ? 0 : Math.min(1, Math.max(0, (rt - A[0]) / (B[0] - A[0])));
-  const lerp = (j) => (A[j] + (B[j] - A[j]) * k) / 100;
-  const N = k > 0.5 ? B : A, La = last.a;
-  vs.bx = lerp(6); vs.by = lerp(7); vs.bz = lerp(8); vs.owner = N[9]; vs.ctrl = La[11]; vs.opc = La[10]; vs.fx = N[12]; vs.flip = N[13] !== 1; G.set = La[14]; G.setTeam = La[15];
-  for (let p = 0; p < 22; p++) { const j = sim.SNAP_P + p * 3; vs.px[p] = lerp(j); vs.pz[p] = lerp(j + 1); vs.pf[p] = N[j + 2]; }
-  G.time = La[1] / 10; G.phase = La[2]; G.score[0] = La[3]; G.score[1] = La[4]; G.cd = La[5];
-  // my own player answers the stick at once; the host's version pulls it back into line
-  const me = La[11], j = sim.SNAP_P + me * 3, ax = La[j] / 100, az = La[j + 1] / 100, st = La[j + 2] & 7, pr = G.pred;
-  const m = Math.hypot(mx, mz);
-  // (not while the host is moving him for me: meeting a pass, chasing with sprint held, going for a loose ball)
-  const ownerTeam = La[9] >= 0 ? ((La[9] / 11) | 0) : -1, auto = La[9] < 0 || (r.spr && ownerTeam !== G.my);
-  if (pr.id !== me || st !== 0 || G.phase !== 1 || m < 0.15 || auto || (r.chg && !pr.live)) { pr.lk = null; pr.id = me; pr.x = vs.px[me]; pr.z = vs.pz[me]; pr.vx = pr.vz = 0; pr.live = false; }
-  else {
-    if (!pr.live) { pr.x = ax; pr.z = az; pr.live = true; }
-    const sp = G.speeds[me]; pr.nim = sp[2]; const has = La[9] === me, n = Math.max(1e-6, m);
-    const [dx, dz, mm] = sim.aimLock(pr, has && (r.chg || now < G.kickT), mx / n, mz / n, m, dt);      // while a kick is being asked for the stick aims the ball, not the player
-    sim.drive(pr, dx, dz, mm, r.spr, has, sp[0], sp[1], La[j + 2] & 128 ? 0.8 : 1, dt);
-    pr.x += pr.vx * dt; pr.z += pr.vz * dt;
-    const ex = ax - pr.x, ez = az - pr.z, e = Math.hypot(ex, ez);
-    if (e > 3.5) { pr.x = ax; pr.z = az; } else { const c = 1 - Math.exp(-dt * 4); pr.x += ex * c; pr.z += ez * c; }
-    const v = Math.hypot(pr.vx, pr.vz);
-    if (v > 0.8) { pr.fx = pr.vx / v; pr.fz = pr.vz / v; }
-    const ox = vs.bx - vs.px[me], oz = vs.bz - vs.pz[me];
-    vs.px[me] = pr.x; vs.pz[me] = pr.z; vs.pf[me] = (vs.pf[me] & ~(8 | 16)) | (pr.fx > 0 ? 8 : 0) | (v > 1 ? 16 : 0);
-    if (vs.owner === me) { vs.bx = pr.x + ox; vs.bz = pr.z + oz; vs.by = 0; }
-  }
 }
 
 // ------------------------------------------------------------------ on-screen information
@@ -411,6 +338,11 @@ function drawMini() {
 }
 
 let H = {};
+// the penalty shoot-out: who has scored so far
+function shootout(S) {
+  const q = S.so ? JSON.stringify(S.so.r) + S.so.t : ''; if (H.pens === q) return; H.pens = q; $('#pens').classList.toggle('hidden', !S.so); if (!S.so) return;
+  const n = Math.max(5, S.so.r[0].length, S.so.r[1].length); $('#pens').replaceChildren(...[G.my, 1 - G.my].map((t) => { const d = document.createElement('div'), a = S.so.r[t]; d.append(...Array.from({ length: n }, (_, i) => { const e = document.createElement('i'); e.className = a[i] === undefined ? (S.so.t === t && i === a.length ? 'nw' : '') : a[i] ? 'ok' : 'no'; return e; })); return d; }));
+}
 const text = (id, v) => { if (H[id] !== v) { H[id] = v; $(id).textContent = v; } };
 const flag = (id, cls, on) => { const k = id + cls; if (H[k] !== on) { H[k] = on; $(id).classList.toggle(cls, on); } };
 const put = (id, p, dx = '-50%', dy = '-100%') => { const el = $(id), on = !!p; if (H[id + 'v'] !== on) { H[id + 'v'] = on; el.style.visibility = on ? 'visible' : 'hidden'; } if (p) el.style.transform = `translate(${p.x}px,${p.y}px) translate(${dx},${dy})`; };
@@ -420,11 +352,11 @@ function resetHud() { H = {}; for (const id of ['#goal', '#lower', '#bigno', '#p
 let keyboard = false;
 function setKeyboard(v) { if (keyboard !== v) { keyboard = v; $('#app').classList.toggle('kb', v); } }
 // the keys that set off each playstyle
-const KEYS_FOR = { ld: 'D', pw: 'C+D', fi: 'Z+D', ch: 'Q+D', db: 'D', ac: 'D', hd: 'D', tk: 'S', pi: 'Z+S', in: 'W', lb: 'Q+W', wh: 'A', ra: 'E', tr: 'Shift', qs: 'E', an: 'Space', br: 'Space 꾹', sl: 'A' };
+const KEYS_FOR = { ld: 'D', pw: 'C+D', fi: 'Z+D', ch: 'Q+D', db: 'D', ac: 'D', hd: 'D', tk: 'S', pi: 'Z+S', in: 'W', lb: 'Q+W', wh: 'A', ra: 'E', tr: 'Shift', qs: 'E', an: 'Space', br: 'Space 꾹', sl: 'A', ae: 'D', hd: 'D' };
 // the name under a player, with his playstyle in the colour of the move
 function nameTag(id, i) {
   const kb = id === '#tagname' && keyboard; if (H[id] === i + (kb ? 'k' : '')) return; H[id] = i + (kb ? 'k' : ''); const el = $(id);
-  el.firstElementChild.textContent = G.names[(i / 11) | 0][i % 11]; el.lastElementChild.replaceChildren(...DB.byId.get(G.teams[(i / 11) | 0].m[i % 11]).sks.map((k) => { const e = document.createElement('i'); e.textContent = k.p + (kb && KEYS_FOR[k.c] ? '  ' + KEYS_FOR[k.c] : ''); e.style.background = typeColor(k.t); return e; }));
+  el.firstElementChild.textContent = nameOf(i); el.children[1].replaceChildren(...DB.byId.get(G.on[(i / 11) | 0][i % 11]).sks.map((k) => { const e = document.createElement('i'); e.textContent = k.p + (kb && KEYS_FOR[k.c] ? '  ' + KEYS_FOR[k.c] : ''); e.style.background = typeColor(k.t); return e; }));
 }
 // The button that sets off the move of the player under the thumb: [mode, button, direction ('' = just press)]
 const SPOT = {
@@ -436,7 +368,7 @@ function hint(mode, me) {
   const vs = G.vs, gx = G.my === 0 ? sim.L : 0, on = {}; let key = '';
   if (me >= 0 && ((me / 11) | 0) === G.my) {
     const deep = Math.abs(gx - vs.px[me]) / sim.K, side = Math.abs(vs.pz[me] - sim.Wd / 2) / sim.K, own = deep > 52.5;
-    for (const k of DB.byId.get(G.teams[G.my].m[me % 11]).sks) {
+    for (const k of DB.byId.get(G.on[G.my][me % 11]).sks) {
       const hit = (SPOT[k.c] || []).find(([m, b]) => (m === 'air' ? mode === 'atk' && vs.owner < 0 && vs.by > 0.6 && !own : m === 'wide' ? mode === 'atk' && deep < 34 && side > 13 : m === mode && !(b === 'b3' && m === 'atk' && own) && !(b === 'b3' && m === 'fk' && G.set !== 1)));
       if (hit && !on[hit[1]]) { on[hit[1]] = { k, d: hit[2] }; key += k.m + hit[1] + hit[2]; }
     }
@@ -446,25 +378,25 @@ function hint(mode, me) {
 }
 
 function hud(now) {
-  const vs = G.vs, my = G.my, gs = Math.floor(Math.max(0, sim.MATCH_SECONDS - G.time) * (5400 / sim.MATCH_SECONDS));
-  const gold = G.S && G.S.gg; if (gold) text('#clock', '골든골'); else text('#clock', String(Math.floor(gs / 60)).padStart(2, '0') + ':' + String(gs % 60).padStart(2, '0'));
+  const S = G.S, vs = G.vs, my = G.my, MS = sim.MATCH_SECONDS, run = S.half < 3 ? MS - S.time : MS + 30 * sim.MIN - S.time, cap = [0, 45, 90, 105, 120][S.half] * 60, gs = Math.min(cap, Math.floor(Math.max(0, run) * 5400 / MS)), over = run * 5400 / MS >= cap;
+  text('#clock', String(Math.floor(gs / 60)).padStart(2, '0') + ':' + String(gs % 60).padStart(2, '0')); if (S.addT < 1) G.add = 0; const plus = G.add >= 1 && over; flag('#add', 'hidden', !plus); if (plus) text('#add', '+' + G.add);
   text('#sc0', G.score[my]); text('#sc1', G.score[1 - my]); text('#ls0', G.score[my]); text('#ls1', G.score[1 - my]);
-  text('#ping', net && net.rtt ? Math.round(net.rtt) + 'ms' : '');
+  if (net) text('#ping', G.waitAt && now - G.waitAt > 700 ? '상대 신호 기다리는 중' : net.rtt ? Math.round(net.rtt) + 'ms' : ''); shootout(S);
   // count-down, half time and full time use the strip at the bottom
   const counting = G.phase === 0 && G.cd > 0, brk = G.phase === 5, end = G.phase === 4;
   flag('#game', 'pre', counting || brk || end || G.phase === 2);
   flag('#bigno', 'hidden', !counting); if (counting) text('#bigno', G.cd);
-  flag('#lower', 'hidden', !(counting || brk || end)); text('#lsub', brk ? '전반 종료' : end ? '경기 종료' : gold ? '골든골' : gs < 60 ? '포켓 스타디움' : '후반 시작');
+  flag('#lower', 'hidden', !(counting || brk || end)); text('#lsub', brk ? (S.so ? '승부차기' : ['', '', '전반 종료', '연장전', '연장 전반 종료'][S.half]) : end ? '경기 종료' : ['', '포켓 스타디움', '후반 시작', '연장 전반', '연장 후반'][S.half]);
   // goal
   const cele = G.phase === 2 && now - G.goalAt > 500 && !G.replay;
   flag('#rlabel', 'hidden', !G.replay); if (!G.intro) { const canSkip = G.replay || (brk && !G.over); flag('#skip', 'hidden', !canSkip); if (canSkip) text('#skip', G.rSkip && G.role !== 'solo' ? '» 1/2' : '»'); }
   // the whistle
   const wh = G.phase === 6; flag('#call', 'hidden', !wh);
-  if (wh) { const c = G.call || { text: ['프리킥', '프리킥', '프리킥', '페널티킥', '코너킥', '스로인', '골킥'][G.set] || '프리킥', who: '', card: '' }; text('#ctext', c.text); text('#cwho', c.card ? c.who : ''); if (H.card !== c.card) { H.card = c.card; $('#ccard').className = 'ccard ' + c.card; } } else G.call = null;
-  const nt = G.note && now - G.note.t < 1600 && G.phase === 1; flag('#note', 'hidden', !nt); if (nt) { text('#ntext', G.note.s); flag('#ncard', 'hidden', !G.note.y); }
+  if (wh) { const c = G.call || (G.call8 ? { text: G.call8, who: '', card: '' } : null) || { text: ['프리킥', '프리킥', '프리킥', '페널티킥', '코너킥', '스로인', '골킥'][G.set] || '프리킥', who: '', card: '' }; text('#ctext', c.text); text('#cwho', c.card ? c.who : ''); if (H.card !== c.card) { H.card = c.card; $('#ccard').className = 'ccard ' + c.card; } } else { G.call = null; if (G.phase !== 3) G.call8 = ''; }
+  const nt = G.note && now - G.note.t < 1600 && !brk && !end && G.phase !== 2 && !wh; flag('#note', 'hidden', !nt); if (nt) { text('#ntext', G.note.s); flag('#ncard', 'hidden', !G.note.y); }
   vs.cele = cele ? G.scorer : -1;
   if (cele && G.goalCard !== G.goalAt) {
-    G.goalCard = G.goalAt; const s = G.scorer, t = s >= 0 ? (s / 11) | 0 : G.goalTeam, id = s >= 0 ? G.teams[t].m[s % 11] : aceOf(G.teams[t]);
+    G.goalCard = G.goalAt; const s = G.scorer, t = s >= 0 ? (s / 11) | 0 : G.goalTeam, id = s >= 0 ? G.on[t][s % 11] : aceOf(G.teams[t]);
     $('#gimg').src = img(id); $('#gimg').style.visibility = s >= 0 ? 'visible' : 'hidden'; $('#goal').classList.toggle('op', G.goalTeam !== my);
   }
   flag('#goal', 'hidden', !cele);
@@ -473,6 +405,7 @@ function hud(now) {
   put('#tag', fm ? view.headOf(me) : null);
   put('#tag2', vs.press >= 0 && inPlay && view.footOf(vs.press) ? view.headOf(vs.press) : null);          // the team-mate who is pressing for me
   for (let i = 0; i < 3; i++) { const q = G.mv[i], on = q.m && now - q.t < 1100 && !G.replay, h = on && view.footOf(q.id) ? view.headOf(q.id) : null; if (h) { text('#mv' + i, q.m.n); if (H['mc' + i] !== q.m.t) { H['mc' + i] = q.m.t; $('#mv' + i).style.background = typeColor(q.m.t); } h.y -= Math.min(1, (now - q.t) / 140) * 8 + 8; } put('#mv' + i, h); }
+  if (me >= 0) { const e = S.players[me].en, k = Math.round(e * 50); if (H.en !== k) { H.en = k; const b = $('#tagname .en i').style; b.width = k * 2 + '%'; b.background = e > 0.55 ? '#2ee6a6' : e > 0.3 ? '#ffd72e' : '#ff5a34'; } }      // how much running is left in him
   const ga = pad.gauge(now); if (ga && ga.live) G.kicker = me; const gf = ga && G.kicker >= 0 && inPlay ? view.footOf(G.kicker) : null;
   flag('#gauge', 'on', !!gf);
   if (gf) { put('#gauge', gf, '-50%', '0'); const st = $('#gauge').firstChild.style; st.clipPath = `inset(0 ${(100 - ga.v * 100).toFixed(1)}% 0 0)`; st.background = ga.v < 0.2 ? '#4fe02a' : ga.v < 0.52 ? '#b4f02a' : ga.v < 0.66 ? '#f2e01f' : ga.v < 0.8 ? '#f6a51c' : ga.v < 0.92 ? '#ff6a1c' : '#ff2f24'; }
@@ -482,16 +415,19 @@ function hud(now) {
   if (vs.owner >= 0) G.lastTeam = (vs.owner / 11) | 0;
   // what the buttons do right now
   const mineX = my === 1 ? sim.L - vs.bx : vs.bx;
-  let mode = 'none'; if (G.phase === 0) { if (G.cd === -1 - my) mode = 'ko'; } else if (G.phase === 1) mode = vs.owner === my * 11 && (vs.pf[vs.owner] & 7) === sim.HOLD ? 'gk' : G.lastTeam === my ? 'atk' : 'def';
+  let mode = 'none'; if (G.phase === 0) { if (G.cd === -1 - my) mode = 'ko'; } else if (G.phase === 1) mode = vs.owner === my * 11 && (vs.pf[vs.owner] & 7) === sim.HOLD ? 'gkh' : G.lastTeam === my ? 'atk' : 'def';
   else if (G.phase === 7 || G.phase === 8) { G.lastTeam = G.setTeam; mode = G.phase === 8 ? (G.setTeam === my ? 'pk' : 'pkd') : G.setTeam === my ? (G.set === 4 ? 'ck' : G.set === 5 ? 'ti' : G.set === 6 ? 'gk' : 'fk') : 'none'; }
+  if (G.aim && mode !== 'none') mode = 'aim';
   pad.setMode(mode, mode === 'fk' ? G.set !== 1 : mode === 'atk' && mineX < sim.L / 2);
   // free kicks in range and penalties: a closer camera, and a mark in the goal where the stick is pointing
   vs.target = null; const gx = G.setTeam === 0 ? sim.L : 0;
-  if (mode === 'pk' || mode === 'pkd' || (mode === 'fk' && G.set === 1)) { const f = vs.flip ? -1 : 1, ex = gx - vs.bx, ez = mode === 'fk' ? sim.Wd / 2 - vs.bz : 0, en = Math.hypot(ex, ez) || 1, side = vs.aim ? sim.goalSide(ex / en, ez / en, vs.aim.mx * f, vs.aim.mz * f) : 0; if (side || mode !== 'fk') vs.target = { x: gx, y: side ? 1.7 : 2.0, z: sim.Wd / 2 + side * (mode === 'fk' ? 2.85 : 2.6) * sim.K }; }
+  if (G.pen) vs.target = { x: gx, y: G.pen.y, z: sim.Wd / 2 + G.pen.z };
+  else if (mode === 'pkd' || (mode === 'fk' && G.set === 1)) { const f = vs.flip ? -1 : 1, ex = gx - vs.bx, ez = mode === 'fk' ? sim.Wd / 2 - vs.bz : 0, en = Math.hypot(ex, ez) || 1, side = vs.aim ? sim.goalSide(ex / en, ez / en, vs.aim.mx * f, vs.aim.mz * f) : 0; if (side || mode !== 'fk') vs.target = { x: gx, y: side ? 1.7 : 2.0, z: sim.Wd / 2 + side * (mode === 'fk' ? 2.85 : 2.6) * sim.K }; }
   if (mode === 'ck') { const q = sim.ckSpot(G.setTeam, vs.bz, sim.ckZone(vs.aim ? vs.aim.mz * (vs.flip ? -1 : 1) : 0, vs.bz)); vs.target = { x: q.x, y: 1.4, z: q.z }; }
   if (G.phase === 7 && G.set === 4) vs.sp = { x: gx + (G.setTeam === 0 ? -13 : 13) * sim.K, z: sim.Wd / 2 + (vs.bz - sim.Wd / 2) * 0.2, d: 158, until: now + 1300 };   // the whole penalty area
   // free kicks anywhere near the goal and penalties are taken from behind the ball; a shot is watched from there until it is over
-  if (G.phase === 8 || (G.phase === 7 && (G.set === 1 || (G.set === 2 && Math.hypot(gx - vs.bx, sim.Wd / 2 - vs.bz) < 50 * sim.K)))) { if (!vs.behind) vs.behind = { x: vs.bx, z: vs.bz, gx }; G.behindTill = now + 150; }
+  if (S.so && S.set && S.set.ready && vs.behind && vs.behind.gx !== gx) vs.behind = null;
+  if (G.phase === 8 || (S.so && G.phase === 6 && S.set && S.set.ready) || (!G.aim && G.phase === 7 && (G.set === 1 || (G.set === 2 && Math.hypot(gx - vs.bx, sim.Wd / 2 - vs.bz) < 50 * sim.K)))) { if (!vs.behind) vs.behind = { x: S.set ? S.set.x : vs.bx, z: S.set ? S.set.z : vs.bz, gx }; G.behindTill = now + 150; }
   else if (vs.behind) { if (vs.owner >= 0 && G.phase === 1) G.behindTill = Math.min(G.behindTill, now + 450); if (now > G.behindTill || (G.phase !== 1 && G.phase !== 2 && G.phase !== 3)) vs.behind = null; }
   if (vs.sp && now > vs.sp.until) vs.sp = null;
   flag('#game', 'behind', !!vs.behind);
@@ -515,18 +451,17 @@ function frame(now) {
     view.draw(G.shown || G.vs, 0, G.stopAt); return;
   }
   if (G.stopAt) { const d = now - G.stopAt; G.stopAt = 0; pad.reset(); G.goalAt += d; if (G.endAt) G.endAt += d; if (G.note) G.note.t += d; for (const q of G.mv) q.t += d; for (const q of G.rec) q.t += d; if (G.vs.sp) G.vs.sp.until += d; }      // clocks that run on real time
-  const r = pad.read(); G.prs = r.prs;
+  const r = pad.read(); G.prs = r.prs; aim(G, r, dt);
   if (G.vs.behind && (G.phase === 7 || G.phase === 8)) { // seen from behind the kicker: up is toward the goal, left and right are left and right of it
     const q = G.vs.behind, f = G.vs.flip ? -1 : 1; let ux = (q.gx - q.x) * f, uz = (sim.Wd / 2 - q.z) * f; const n = Math.hypot(ux, uz) || 1; ux /= n; uz /= n;
     const mx = r.mz * ux + r.mx * uz, mz = r.mz * uz - r.mx * ux; r.mx = mx; r.mz = mz;
   }
-  G.vs.aim = r;
-  if (G.S) hostFrame(dt, r); else guestFrame(now, dt, r);
+  G.vs.aim = { mx: r.mx, mz: r.mz, spr: r.spr };
+  advance(G, dt, r, onEvent, bringOn); if (G.bot && G.S.tick % 240 < 6 && G.S.tick - (G.coachAt || 0) > 200) { G.coachAt = G.S.tick; coach(G, monLite); }
   const again = record(now); listen();
   hud(now);
   G.shown = again; view.draw(again || G.vs, dt, now);
   if (G.phase === 4 && !G.over) { if (!G.endAt) G.endAt = now + 2200; else if (now > G.endAt) finish(''); }
-  if (net && G.role !== 'solo' && !G.over && now - G.lastNet > 6000) finish('연결이 끊겼습니다');   // nothing heard from the other side
 }
 
 // The last few seconds are kept so that a goal can be shown again from close by.
@@ -556,14 +491,14 @@ function record(now) {
 function finish(why) {
   if (!G || G.over) return;
   G.over = true; G.skip(); snd.crowdStop(); $('#pause').classList.add('hidden');
-  const a = G.score[G.my], b = G.score[1 - G.my], res = a > b ? 'w' : a < b ? 'l' : 'd';
+  const S = G.S, a = G.score[G.my], b = G.score[1 - G.my], res = why ? (a > b ? 'w' : a < b ? 'l' : 'd') : S.win < 0 ? 'd' : S.win === G.my ? 'w' : 'l', pens = (t) => S.so.r[t].filter(Boolean).length;
   text('#r0', a); text('#r1', b);
-  text('#rtext', why || (res === 'w' ? '승리' : res === 'l' ? '패배' : '무승부'));
+  text('#rtext', why || (res === 'w' ? '승리' : res === 'l' ? '패배' : '무승부') + (S.so ? ` (승부차기 ${pens(G.my)}:${pens(1 - G.my)})` : ''));
   if (!why && G.role !== 'solo') { const rec = store.get('pokesoccer.record', { w: 0, d: 0, l: 0, last: [] }); rec[res] = (rec[res] | 0) + 1; rec.last = (Array.isArray(rec.last) ? rec.last : []).concat(res).slice(-5); store.set('pokesoccer.record', rec); }
   text('#rrank', '');
-  if (G.ranked && !G.intro && (!why || why === '상대가 나갔습니다')) { const q = settle(G.ranks[1 - G.my], why || res === 'w' ? 1 : res === 'd' ? 0.5 : 0); text('#rrank', `${tier(q.r)} ${q.r} (${q.d < 0 ? '−' : '+'}${Math.abs(q.d)})`); }
-  if (G.cup && !why) { cupResult(G.cup, [a, b], power); text('#rrank', G.cup.out ? ROUNDS[G.cup.res.findIndex((r, k) => G.cup.rounds[k][0] === 0 && r[0][0] < r[0][1])] + ' 탈락' : cupDone(G.cup) ? '우승!' : ROUNDS[cupRound(G.cup)] + ' 진출'); }
-  const st = G.stats, el = $('#rstats'); el.replaceChildren();
+  if (G.ranked && !G.intro && (!why || why.startsWith('상대'))) { const q = settle(G.ranks[1 - G.my], why || res === 'w' ? 1 : res === 'd' ? 0.5 : 0); text('#rrank', `${tier(q.r)} ${q.r} (${q.d < 0 ? '−' : '+'}${Math.abs(q.d)})`); }
+  if (G.cup && !why) { cupResult(G.cup, [a, b, res === 'w' ? 0 : 1], power); text('#rrank', G.cup.out ? ROUNDS[G.cup.res.findIndex((r, k) => G.cup.rounds[k][0] === 0 && wonBy(r[0]) === 1)] + ' 탈락' : cupDone(G.cup) ? '우승!' : ROUNDS[cupRound(G.cup)] + ' 진출'); }
+  const q0 = S.stats, st = ['shots', 'onT', 'poss', 'pass', 'passOk', 'tkWon', 'ints', 'saves', 'foul', 'yel', 'red', 'offs'].map((k) => q0[k]), el = $('#rstats'); el.replaceChildren();
   if (st) {
     const m = G.my, v = (k, t) => +st[k][t] || 0, pc = (x, y) => (y ? Math.round(100 * x / y) : 0), P = v(2, 0) + v(2, 1);
     const rows = [['슛(유효)', [0, 1].map((t) => v(0, t)), [0, 1].map((t) => `${v(0, t)}(${v(1, t)})`)], ['볼 점유율', [0, 1].map((t) => pc(v(2, t), P)), null, '%'], ['패스 성공률', [0, 1].map((t) => pc(v(4, t), v(3, t))), null, '%'], ['태클 성공', [0, 1].map((t) => v(5, t))], ['패스 차단', [0, 1].map((t) => v(6, t))], ['선방', [0, 1].map((t) => v(7, t))], ['파울', [0, 1].map((t) => v(8, t))], ['경고 / 퇴장', [0, 1].map((t) => v(9, t) + v(10, t)), [0, 1].map((t) => `${v(9, t)} / ${v(10, t)}`)], ['오프사이드', [0, 1].map((t) => v(11, t))]];

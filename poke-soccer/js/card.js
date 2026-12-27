@@ -1,5 +1,5 @@
 // A Pokémon as a footballer: his twelve abilities, how good he is in a role, and the card that shows it.
-import { DB, STATS, bodyOf, img, typeColor, typeName } from './data.js?v=37';
+import { DB, STATS, bodyOf, img, typeColor, typeName } from './data.js?v=38';
 
 const WEIGHT = {
   GK: [0.5, 0.2, 0, 0.2, 1, 1, 0.5, 2, 0.5, 6, 1, 0.3], DF: [1, 1.2, 0, 0, 0.8, 0.5, 0.6, 0.6, 3.5, 3, 2, 1],

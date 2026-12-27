@@ -1,7 +1,7 @@
 // One match being played: the stick and buttons become input for the rules (js/sim.js), alone against the computer or in step with
 // another person. Online both sides calculate the same match and only the pressed buttons travel; when they differ the host's state counts.
-import * as sim from './sim.js?v=37';
-import { Lock, hash, pack, unpack } from './online.js?v=37';
+import * as sim from './sim.js?v=38';
+import { Lock, hash, pack, unpack } from './online.js?v=38';
 
 const { L, Wd, K } = sim, PHASES = ['kickoff', 'play', 'goal', 'dead', 'end', 'half', 'foul', 'fk', 'pk'];
 export const flipOf = (G) => { const S = G.S; return S.so ? S.side === 1 : (S.side === 1) !== (G.my === 1); };

@@ -1,6 +1,6 @@
 // Settings of this device: sound, vibration, the height of the camera, picture quality, and what a draw in practice leads to.
-import * as snd from './sound.js?v=37';
-import { LEVELS, seg } from './card.js?v=37';
+import * as snd from './sound.js?v=38';
+import { LEVELS, seg } from './card.js?v=38';
 
 const KEY = 'pokesoccer.set', ok = (v, d) => ([0, 1, 2].includes(v) ? v : d);
 let S = {}; try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* first visit */ }

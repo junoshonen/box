@@ -1,5 +1,5 @@
 // After the match: the summary, a mark for everybody who played, and where the shots came from.
-import { DB, img } from './data.js?v=37';
+import { DB, img } from './data.js?v=38';
 
 const WORTH = { goal: 1.15, assist: 0.8, onT: 0.18, shot: -0.05, passOk: 0.025, tackle: 0.22, cut: 0.16, block: 0.18, save: 0.32, foul: -0.12, yellow: -0.35, red: -1.5, lost: -0.08 };
 function rate(r, role, against, won) {

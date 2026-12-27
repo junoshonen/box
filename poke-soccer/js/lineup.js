@@ -1,8 +1,8 @@
 // Team building: the eleven on the pitch, seven substitutes, the tactics. Tapping a Pokémon shows his card.
-import { DB, img, typeName, typeColor } from './data.js?v=37';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=37';
-import { LEVELS, card, ovr, seg, skillTags } from './card.js?v=37';
-import { PLAY_GROUP } from './skills.js?v=37';
+import { DB, img, typeName, typeColor } from './data.js?v=38';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=38';
+import { LEVELS, card, ovr, seg, skillTags } from './card.js?v=38';
+import { PLAY_GROUP } from './skills.js?v=38';
 
 const $ = (s) => document.querySelector(s), KEY = 'pokesoccer.lineup.v1', BENCH = 7, level = (v) => ([0, 1, 2].includes(v) ? v : 1);
 const blank = () => ({ f: '4-4-2', m: Array(11).fill(null), b: Array(BENCH).fill(null), press: 1, line: 1 });

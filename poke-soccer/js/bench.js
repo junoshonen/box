@@ -1,9 +1,9 @@
 // During the match: bringing on a substitute and changing the tactics (from the menu).
-import { DB, img } from './data.js?v=37';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=37';
-import * as sim from './sim.js?v=37';
-import { canSub } from './subs.js?v=37';
-import { LEVELS, ovr, seg } from './card.js?v=37';
+import { DB, img } from './data.js?v=38';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=38';
+import * as sim from './sim.js?v=38';
+import { canSub } from './subs.js?v=38';
+import { LEVELS, ovr, seg } from './card.js?v=38';
 
 const $ = (s) => document.querySelector(s), el = (tag, cls, t) => { const e = document.createElement(tag); if (cls) e.className = cls; if (t !== undefined) e.textContent = t; return e; };
 let out = -1, G = null, ask = null, was = '';

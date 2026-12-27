@@ -1,22 +1,22 @@
-import { loadData, DB, monLite, img, typeColor } from './data.js?v=37';
-import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon, wonBy } from './modes.js?v=37';
-import { initUpdate } from './update.js?v=37';
-import * as snd from './sound.js?v=37';
-import { initHowto } from './howto.js?v=37';
-import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=37';
-import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=37';
-import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=37';
-import { PLAY_GROUP } from './skills.js?v=37';
-import * as sim from './sim.js?v=37';
-import { advance, aim, flipOf, lockOn, onMatchData, readState } from './play.js?v=37';
-import { delayOf } from './online.js?v=37';
-import { coach, change } from './subs.js?v=37';
-import { drawSubs, openSubs, openTactics } from './bench.js?v=37';
-import { report } from './report.js?v=37';
-import { drawSettings, set } from './settings.js?v=37';
-import { View } from './render.js?v=37';
-import { Pad } from './input.js?v=37';
-import { Net, newCode } from './net.js?v=37';
+import { loadData, DB, monLite, img, typeColor } from './data.js?v=38';
+import { getRank, settle, tier, cleanRank, ROUNDS, getCup, newCup, cupRound, cupFoe, cupDone, cupResult, cupLevel, cupsWon, wonBy } from './modes.js?v=38';
+import { initUpdate } from './update.js?v=38';
+import * as snd from './sound.js?v=38';
+import { initHowto } from './howto.js?v=38';
+import { initAccount, login, logout, signedIn, saveSoon } from './account.js?v=38';
+import { initLineup, readLineup, getLineup, isFull, drawLineup } from './lineup.js?v=38';
+import { FORMATIONS, FORMATION_NAMES } from './formations.js?v=38';
+import { PLAY_GROUP } from './skills.js?v=38';
+import * as sim from './sim.js?v=38';
+import { advance, aim, flipOf, lockOn, onMatchData, readState } from './play.js?v=38';
+import { delayOf } from './online.js?v=38';
+import { coach, change } from './subs.js?v=38';
+import { drawSubs, openSubs, openTactics } from './bench.js?v=38';
+import { report } from './report.js?v=38';
+import { drawSettings, set } from './settings.js?v=38';
+import { View } from './render.js?v=38';
+import { Pad } from './input.js?v=38';
+import { Net, newCode } from './net.js?v=38';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -151,7 +151,7 @@ function roomNet(join) {
   const n = net = new Net({
     matched: (role) => { $('#rmsg').textContent = '연결됨'; if (role === 'guest') n.send(['hello', myTeam, getRank().r]); }, data: onNet, fast,
     closed: () => { if (net !== n) return; if (G && !G.over) finish('상대와 연결이 끊겼습니다'); else if (!G) openRoomScreen('연결이 끊겼습니다'); },
-    status: (s, code) => { if (net !== n) return; if (s === 'open') { $('#rcode').textContent = code; $('#rmsg').textContent = '친구를 기다리는 중'; $('#rlink').classList.remove('hidden'); } else { typed = ''; showTyped(); $('#rmsg').textContent = s === 'none' ? '없는 방입니다' : s === 'full' ? '이미 시작한 방입니다' : '연결하지 못했습니다'; } },
+    status: (s, code) => { if (net !== n) return; if (s === 'open') { $('#rcode').textContent = code; $('#rmsg').textContent = '친구를 기다리는 중'; $('#rlink').classList.remove('hidden'); } else { typed = ''; showTyped(); $('#rmake').disabled = false; $('#rmsg').textContent = s === 'none' ? '없는 방입니다' : s === 'full' ? '이미 시작한 방입니다' : '연결하지 못했습니다'; } },
   });
   n.ranked = false; goLandscape(); if (join) { $('#rcode').textContent = ''; $('#rmsg').textContent = '연결 중'; $('#rmake').disabled = false; n.joinRoom(join); } else { $('#rmsg').textContent = '방 만드는 중'; $('#rmake').disabled = true; n.openRoom(newCode()); }
 }

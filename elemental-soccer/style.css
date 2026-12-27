@@ -682,6 +682,12 @@ hr {
     0 0.2rem 0.8rem #000,
     0 0 0.3rem #000;
 }
+#dl {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
 #gauge {
   position: absolute;
   left: 0;

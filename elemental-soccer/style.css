@@ -1415,3 +1415,67 @@ th {
 .tac .seg button[data-k='f'] {
   font: 700 2rem Archivo;
 }
+#op {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#op::before,
+#op::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9%;
+  background: #04060f;
+}
+#op::before {
+  top: 0;
+}
+#op::after {
+  bottom: 0;
+}
+#op p {
+  position: absolute;
+  right: 4rem;
+  bottom: 2.2%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 2rem;
+  color: #cfdbf7;
+}
+#opn div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  text-align: center;
+  font-weight: 800;
+  font-size: 2.1rem;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-shadow:
+    0 0.2rem 0.8rem #000,
+    0 0 0.4rem #000;
+}
+#opt {
+  position: absolute;
+  left: 6.4rem;
+  bottom: 14%;
+  display: flex;
+  align-items: baseline;
+  gap: 2.4rem;
+  padding: 1.4rem 3.2rem;
+  background: rgba(6, 11, 30, 0.82);
+  border-left: 0.6rem solid var(--em);
+}
+#opt b {
+  font-size: 5.2rem;
+  font-weight: 900;
+}
+#opt span {
+  font-size: 3.4rem;
+  font-weight: 700;
+  color: var(--em);
+}

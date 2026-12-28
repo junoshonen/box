@@ -501,6 +501,12 @@ hr {
   font-weight: 900;
   line-height: 1.1;
 }
+#sinfo p {
+  font-size: 2.3rem;
+  line-height: 1.6;
+  word-break: keep-all;
+  margin: 1.8rem 0 1.6rem;
+}
 .en {
   font-size: 2.2rem;
   letter-spacing: 0.17em;

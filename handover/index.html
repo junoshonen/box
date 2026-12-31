@@ -87,9 +87,10 @@ const seed=()=>{before();if(!S)return;const L=preps[rid()]?.items||[];if(!S.prev
 
 // 저장소: 링크의 #열쇠를 아는 사람만 handover/{열쇠}/ 아래를 읽고 쓴다
 const KEY=(k=>/^[a-f0-9]{32}$/.test(k)?(store.set('hckey',k),k):store.get('hckey')||'')(location.hash.slice(1));
-const URLB='https://firebasestorage.googleapis.com/v0/b/edith-b0c89.firebasestorage.app/o',file=p=>encodeURIComponent('handover/'+KEY+'/'+p.replace('/','_')+'.json');
-if(KEY)db={doc:p=>({get:async()=>{const r=await fetch(`${URLB}/${file(p)}?alt=media`,{cache:'no-store'});if(r.status===404)return{exists:false};if(!r.ok)throw r.status;const d=await r.json();return{exists:true,data:()=>d}},
- set:async v=>{const r=await fetch(`${URLB}?uploadType=media&name=${file(p)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(v)});if(!r.ok)throw r.status}})};
+// Firestore 문서 하나에 글자(json)로 담는다
+const URLB=`https://firestore.googleapis.com/v1/projects/anatomy-handover/databases/(default)/documents/handover/${KEY}/files/`,file=p=>encodeURIComponent(p.replace('/','_'));
+if(KEY)db={doc:p=>({get:async()=>{const r=await fetch(URLB+file(p),{cache:'no-store'});if(r.status===404)return{exists:false};if(!r.ok)throw r.status;const d=JSON.parse((await r.json()).fields.json.stringValue);return{exists:true,data:()=>d}},
+ set:async v=>{const r=await fetch(URLB+file(p),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{json:{stringValue:JSON.stringify(v)}}})});if(!r.ok)throw r.status}})};
 const say=t=>{$('msg').textContent=t};
 const flush=()=>busy??=(async()=>{try{while(queue.size){const[p,v]=queue.entries().next().value;queue.delete(p);await db.doc(p).set(v);if(p.startsWith('answers/'))sent=p}}catch{sent='x'}finally{busy=null;if(step==='end')render()}})();
 const push=()=>{if(!db||!me)return;queue.set('answers/'+aid(),{date,shift,name:me,role:S.role,at:S.at,done:!!S.done,json:JSON.stringify(S)});clearTimeout(timer);timer=setTimeout(flush,700)};

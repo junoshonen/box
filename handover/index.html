@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>해부 인수인계</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#faf9f5,#262624);--card:light-dark(#fff,#30302e);--ink:light-dark(#141413,#faf9f5);--sub:light-dark(#6b6a64,#b0aea5);--line:light-dark(#e3e1d8,#46453f);--soft:light-dark(#f0eee6,#3b3a36);--clay:light-dark(#c15f3c,#d97757);--on:light-dark(#fff,#1c1b19)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;overflow-x:clip}
+input,textarea,button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--clay);outline-offset:2px}h1:focus{outline:0}
+button{background:none;border:0;cursor:pointer;min-height:44px}
+header{position:sticky;top:0;z-index:2;background:var(--bg)}
+header div{max-width:560px;margin:auto;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;min-height:60px}
+#back{width:44px;font-size:24px}#top{color:var(--sub);font-size:15px;padding:0 8px}
+progress{display:block;width:100%;height:3px;appearance:none;-webkit-appearance:none;border:0;background:var(--line)}
+progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress-value{background:var(--clay)}progress::-moz-progress-bar{background:var(--clay)}
+main{max-width:560px;margin:auto;padding:28px 20px 150px}main.wide{max-width:760px}
+h1{font-size:28px;line-height:1.3;font-weight:700;margin:0 0 24px;overflow-wrap:anywhere}
+h2{font-size:15px;font-weight:500;color:var(--sub);margin:24px 0 8px}
+.l{display:grid;gap:8px}
+.o{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 16px;background:var(--card);border:1px solid var(--line);border-radius:14px;text-align:left;cursor:pointer;line-height:1.35}
+.o:has(:checked),.o[aria-pressed=true]{border-color:var(--clay);box-shadow:inset 0 0 0 1px var(--clay);font-weight:600}
+.o input{appearance:none;-webkit-appearance:none;width:22px;height:22px;flex:none;margin:0;border:1.5px solid var(--sub);border-radius:50%;display:grid;place-items:center}
+.o input.was,.o input:checked{border-color:transparent;background:var(--sub)}.o input:checked{background:var(--clay)}
+.o input.was::after,.o input:checked::after{content:'';width:6px;height:11px;margin-top:-3px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;display:grid;gap:8px}.c>span{font-weight:500}
+.b{display:flex;flex-wrap:wrap;gap:6px}
+.b button{padding:0 14px;border-radius:22px;background:var(--soft);font-size:15px}.b button[aria-pressed=true]{background:var(--clay);color:var(--on);font-weight:600}
+.t{width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-height:56px;display:block}
+textarea.t{min-height:120px;resize:vertical}.c .t{min-height:44px;padding:9px 12px;background:var(--bg)}
+.add{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}.add button{padding:0 16px;color:var(--sub)}
+footer{position:fixed;inset:auto 0 0;padding:12px 20px 20px;background:var(--bg)}
+footer>div{max-width:560px;margin:auto}#msg{text-align:center;font-size:14px;color:var(--sub);padding-bottom:6px}#msg:empty{display:none}
+#next{width:100%;min-height:56px;border-radius:14px;background:var(--clay);color:var(--on);font-weight:700}#next.skip{background:var(--soft);color:var(--ink)}#next:disabled{opacity:.45;cursor:default}
+#doc{font-size:15px;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:24px}
+#doc h2{font-size:20px;color:var(--ink);font-weight:600;margin:0 0 10px}#doc h3{font-size:17px;margin:20px 0 6px}#doc p{margin:10px 0 4px}#doc ul{margin:0;padding-left:20px}
+#doc table{border-collapse:collapse;width:100%;font-size:14px}#doc th,#doc td{border:1px solid var(--line);padding:5px 8px;text-align:left}#doc blockquote{margin:10px 0;padding-left:12px;border-left:3px solid var(--ink)}
+#doc .red{color:light-dark(#c4342b,#ff8a7d)!important}#doc .green{color:light-dark(#3c7a4a,#86c793)!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><div><button id="back" aria-label="이전">‹</button><button id="top"></button></div><progress id="bar" max="1" value="0" aria-label="진행"></progress></header>
+<main id="m"></main>
+<footer><div><div id="msg" role="status"></div><button id="next">다음</button></div></footer>
+<script>
+{
+// 구조물: b = 사진 과제 목록(굵게), x = 그 밖의 구조물
+const G=(n,b,x)=>({n,b:b?b.split('|'):[],x:x?x.split('|'):[]});
+const PARTS={
+'Lower limb':[
+ ['Superficial',[G('얕은 층','Great saphenous vein (at saphenous opening)|Lateral femoral cutaneous nerve|Saphenous nerve|Superficial fibular nerve|Small saphenous vein|Sural nerve|Medial sural cutaneous nerve','Saphenous opening|Fascia lata|Anterior cutaneous branches of femoral nerve|Infrapatellar branch|Dorsal venous arch|Superficial inguinal lymph nodes')]],
+ ['Gluteal region',[G('Gluteal region','Inferior gluteal nerve|Inferior gluteal artery|Piriformis muscle|Sciatic nerve|Posterior femoral cutaneous nerve|Gluteus medius muscle|Gluteus minimus muscle|Superior gluteal nerve|Superior gluteal artery|Superior gemellus muscle|Tendon of obturator internus (gluteal part)|Quadratus femoris muscle','Gluteus maximus|Inferior gemellus')]],
+ ['Thigh',[G('Femoral triangle, Thigh 앞','Tensor fasciae latae muscle|Iliotibial tract|Femoral nerve|Profunda femoris (deep femoral) artery|Medial circumflex femoral artery|Lateral circumflex femoral artery|Pectineus muscle|Vastus intermedius muscle','Sartorius|Femoral artery|Femoral vein|Iliopsoas|Rectus femoris|Vastus medialis|Vastus lateralis|Adductor canal'),
+  G('Medial thigh','Adductor longus muscle|Adductor brevis muscle|Adductor magnus muscle|Anterior division of obturator nerve|Posterior division of obturator nerve|Perforating arteries|Tendon of semitendinosus (pes anserinus)','Gracilis|Adductor hiatus'),
+  G('Thigh 뒤, Popliteal fossa','Short head of biceps femoris|Semimembranosus muscle|Tibial nerve|Common fibular nerve|Popliteal vein|Popliteal artery','Biceps femoris long head|Semitendinosus')]],
+ ['Leg, Foot',[G('Leg 앞, Dorsum','Extensor hallucis longus muscle|Fibularis tertius muscle|Anterior tibial artery|Deep fibular nerve|Dorsalis pedis artery|Extensor digitorum brevis muscle|Fibularis brevis muscle','Extensor retinacula|Tibialis anterior|Extensor digitorum longus|Extensor hallucis brevis|Fibularis longus'),
+  G('Leg 뒤','Plantaris muscle|Popliteus muscle|Flexor digitorum longus muscle|Flexor hallucis longus muscle|Tibialis posterior muscle|Posterior tibial artery|Fibular artery','Gastrocnemius|Soleus|Calcaneal tendon'),
+  G('Ankle, Sole','Tarsal tunnel|Tendon of tibialis posterior (at medial malleolus)|Tendon of flexor hallucis longus (at sustentaculum tali)|Flexor digitorum brevis muscle|Abductor digiti minimi muscle of foot|Medial plantar nerve|Lateral plantar nerve|Lateral plantar artery|Quadratus plantae muscle|Lumbrical muscles of foot|Flexor hallucis brevis muscle|Adductor hallucis muscle|Plantar arch|Tendon of fibularis longus (in sole)','Plantar aponeurosis')]]],
+'Thorax':[
+ ['Thoracic wall, Pleura',[G('가슴벽','Pectoralis minor muscle|Serratus anterior muscle (digitations)|External intercostal muscle|Internal intercostal muscle|Innermost intercostal muscle|Intercostal nerve|Internal thoracic artery|Internal thoracic vein|Transversus thoracis muscle|Anterior intercostal artery|Musculophrenic artery|Superior epigastric artery','Long thoracic nerve|Costal pleura|Mediastinal pleura|Costodiaphragmatic recess')]],
+ ['Mediastinum, Great vessels, Nerves',[G('큰 혈관, 신경, Hilum','Pulmonary ligament|Brachiocephalic trunk|Left common carotid artery|Left subclavian artery|Ligamentum arteriosum|Left recurrent laryngeal nerve|Phrenic nerve (thoracic part)|Left brachiocephalic vein|Pulmonary artery|Right superior pulmonary vein (at hilum)|Main bronchus (at hilum)','Ascending aorta|Aortic arch|Pulmonary trunk|SVC|Vagus nerve|Fibrous pericardium|Transverse pericardial sinus|Oblique pericardial sinus')]],
+ ['Heart, Lung',[G('Heart 겉','Right coronary artery (in coronary sulcus)|Sinu-atrial nodal branch|Right marginal artery|Posterior interventricular artery|Anterior interventricular artery|Circumflex branch of left coronary artery|Left marginal artery|Great cardiac vein|Coronary sinus','Heart|Left coronary artery|Middle cardiac vein|Small cardiac vein|Right auricle|Left auricle'),
+  G('Heart 안, Lung','Crista terminalis|Pectinate muscles|Anterior papillary muscle (right ventricle)|Septal papillary muscle|Chordae tendineae|Valve of foramen ovale|Posterior papillary muscle (left ventricle)|Left fibrous trigone|Anteromedial basal segment','Lung')]],
+ ['Posterior mediastinum, Diaphragm',[G('뒤쪽 가슴','Esophagus (thoracic part)|Esophageal plexus|Anterior vagal trunk|Posterior vagal trunk|Posterior intercostal artery|Right superior intercostal vein|Azygos vein|Hemiazygos vein|Accessory hemiazygos vein|Thoracic duct|Thoracic sympathetic trunk|Greater splanchnic nerve|Lesser splanchnic nerve|Central tendon of diaphragm','Trachea|Tracheal bifurcation|Thoracic aorta|Sympathetic ganglion|Rami communicantes')]]],
+'Inguinal region':[['Inguinal region',[G('Inguinal region','','Femoral ring|Inguinal canal|Spermatic cord|Deep inguinal ring')]]]};
+const shift='오후조';
+let cfg={lead:'',roster:[],logs:[],prep:{},parts:[]};
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const pad=n=>String(n).padStart(2,'0'),now=new Date(),today=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+let date=today,me='',S=null,step='who',past=new Map(),db=null,preps={},others={},timer=0,busy=null,sent='',q='';
+const queue=new Map(),rid=()=>date+'_pm',hex=n=>[...n].map(c=>c.codePointAt(0).toString(16)).join('-'),aid=()=>rid()+'_'+hex(me),lkey=()=>`hc:${date}:${me}`;
+const roster=()=>preps[rid()]?.assign||cfg.roster,mineA=()=>roster().find(a=>a.n===me);
+const fresh=()=>({name:me,role:'',pose:[],poseNote:'',grp:{},parts:{},st:'',prev:[],ta:'',keep:'',hand:'',ask:'',tip:'',at:0});
+const P=k=>S.parts[k]??={st:{},add:[],line:''};
+const layout=k=>PARTS[k]||[],groups=k=>layout(k).flatMap(x=>x[1]);
+const items=(k,g)=>[...g.b.map(n=>[n,1]),...g.x.map(n=>[n,0]),...P(k).add.filter(a=>a.g===g.n).map(a=>[a.n,0])];
+const parts=()=>preps[rid()]?.on?.filter(k=>PARTS[k])||Object.keys(PARTS);
+const chosen=()=>parts().flatMap(k=>groups(k).filter(g=>S.grp[k]?.includes(g.n)).map(g=>[k,g]));
+const had=n=>['찾음','손상','자름','제거','적출'].includes(past.get(n)?.t);
+const when=w=>{const[d,h]=w.split(' ');const[,a,b]=d.split('-').map(Number);return a+'/'+b+' '+h};
+const before=()=>{const w=date+' '+shift;past=new Map();for(const[a,t,ns,m]of cfg.logs.filter(x=>x[0]<w).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0))for(const n of ns.split('|'))past.set(n,{w:a,t,m})};
+const seed=()=>{before();if(!S)return;const L=preps[rid()]?.items||[];if(!S.prev.some(x=>x.r))S.prev=L.map(t=>({t,r:''}))};
+
+// 저장소: 링크의 #열쇠를 아는 사람만 handover/{열쇠}/ 아래를 읽고 쓴다
+const KEY=(k=>/^[a-f0-9]{32}$/.test(k)?(store.set('hckey',k),k):store.get('hckey')||'')(location.hash.slice(1));
+const URLB='https://firebasestorage.googleapis.com/v0/b/edith-b0c89.firebasestorage.app/o',file=p=>encodeURIComponent('handover/'+KEY+'/'+p.replace('/','_')+'.json');
+if(KEY)db={doc:p=>({get:async()=>{const r=await fetch(`${URLB}/${file(p)}?alt=media`,{cache:'no-store'});if(r.status===404)return{exists:false};if(!r.ok)throw r.status;const d=await r.json();return{exists:true,data:()=>d}},
+ set:async v=>{const r=await fetch(`${URLB}?uploadType=media&name=${file(p)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(v)});if(!r.ok)throw r.status}})};
+const say=t=>{$('msg').textContent=t};
+const flush=()=>busy??=(async()=>{try{while(queue.size){const[p,v]=queue.entries().next().value;queue.delete(p);await db.doc(p).set(v);if(p.startsWith('answers/'))sent=p}}catch{sent='x'}finally{busy=null;if(step==='end')render()}})();
+const push=()=>{if(!db||!me)return;queue.set('answers/'+aid(),{date,shift,name:me,role:S.role,at:S.at,done:!!S.done,json:JSON.stringify(S)});clearTimeout(timer);timer=setTimeout(flush,700)};
+const save=()=>{S.at=Date.now();store.set(lkey(),S);others[aid()]=S;push()};
+const pick=n=>{me=n;S=store.get(lkey())||fresh();S.name=n;const r=others[aid()];if(r&&(r.at||0)>(S.at||0))S=r;else if(db&&S.at&&S.at>(r?.at||0))push();seed()};
+const useCfg=c=>{cfg=c;preps=c.prep||{};for(const v of c.parts||[])PARTS[v.name]=v.zones.map(z=>[z.n,z.groups.map(g=>G(g.n,(g.b||[]).join('|'),(g.x||[]).join('|')))])};
+async function remote(){try{const c=await db.doc('config').get();if(!c.exists)return render();useCfg(c.data());store.set('hccfg:'+KEY,cfg);
+ const d=date,a=await Promise.all(roster().map(p=>{const id=d+'_pm_'+hex(p.n);return db.doc('answers/'+id).get().then(x=>[id,x])}));if(d!==date)return;
+ others={};for(const[id,x]of a)if(x.exists)try{others[id]=JSON.parse(x.data().json)}catch{}
+ const typing=/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)&&document.activeElement.type!=='checkbox';
+ if(!typing){if(me)pick(me);else seed();render()}else before()}catch{if(!cfg.roster.length)render()}}
+
+// 합치기: 같은 구조물은 하나로, 좌우는 더하고, 맡은 파트에 적은 좌우를 채운다
+const sideOf=r=>/양쪽|양측/.test(r)||(/왼|좌/.test(r)&&/오른|우측/.test(r))?'양쪽':/왼|좌/.test(r)?'왼쪽':/오른|우측/.test(r)?'오른쪽':'';
+function merge(){const all={...others};if(me&&S.at)all[aid()]=S;
+ const people=Object.entries(all).filter(([id])=>id.startsWith(rid()+'_')).map(x=>x[1]),lead=people.find(p=>p.name===cfg.lead)||{},M={...fresh(),...lead,parts:{},lead:{},on:[]};
+ const j=f=>[...new Set(people.map(p=>p[f]?.trim()).filter(Boolean))].join(' / ');M.poseNote=j('poseNote');
+ M.pose=people.map(p=>p.pose||[]).sort((a,b)=>b.length-a.length)[0]||[];M.people=people;
+ for(const k of Object.keys(PARTS)){const T={st:{},add:[],line:''},w=[];
+  for(const p of people){const gs=p.grp?.[k]||[];if(!gs.length)continue;w.push(p.name+(p.role?`(${p.role})`:''));const d=p.parts[k]||{st:{},add:[]};
+   for(const a of d.add||[])if(!T.add.some(x=>x.n===a.n))T.add.push(a);
+   for(const g of groups(k).filter(g=>gs.includes(g.n)))for(const n of[...g.b,...g.x,...(d.add||[]).filter(a=>a.g===g.n).map(a=>a.n)]){const v=d.st[n];if(!v?.s)continue;const x={...v,d:v.d||sideOf(p.role||'')},y=T.st[n];
+    if(!y){T.st[n]=x;continue}
+    const[a,b]='dfwn'.indexOf(x.s)<'dfwn'.indexOf(y.s)?[x,y]:[y,x],same=(a.s==='n')===(b.s==='n');
+    const mm=[a.m,b.m,!same&&b.d&&b.d!==a.d?b.d+' 못 찾음':''].map(t=>t?.trim()).filter(Boolean);
+    T.st[n]={s:a.s,d:!same||!a.d||!b.d?a.d||(same?b.d:''):a.d===b.d?a.d:'양쪽',m:[...new Set(mm)].join(', '),u:a.u||b.u,z:a.z||b.z,k:a.k||b.k,c:a.c||b.c}}}
+  if(w.length){M.on.push(k);M.lead[k]=w.join(', ');M.parts[k]=T}}
+ const notes=people.filter(p=>p.line?.trim());for(const p of notes){const k=M.on.find(k=>p.grp?.[k]?.length);if(k)M.parts[k].line=[M.parts[k].line,p.line.trim()].filter(Boolean).join('\n')}
+ M.assign=roster().map(a=>({...a,st:people.find(p=>p.name===a.n)?.st||''}));return M}
+
+const lines=t=>(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
+const num=l=>l.length>1?l.map((x,i)=>String.fromCharCode(9312+i)+' '+x).join(' '):l[0]||'';
+const suffix=v=>{const a=[v.d,v.m?.trim()].filter(Boolean);return a.length?`(${a.join(', ')})`:''};
+const all=k=>layout(k).flatMap(([z,gs])=>gs.flatMap(g=>items(k,g).map(([n,b])=>({z,n,b,v:P(k).st[n]})))).filter(x=>x.v?.s);
+const status=a=>{if(a.st)return a.st;const h=a.s&&S.on.includes(a.p)&&all(a.p).find(x=>core(x.n)===core(a.s));if(h)return{f:'찾음',d:'손상',n:'못 찾음',w:'아직'}[h.v.s];const o=pastOf(a.s);return o?`${o.t}(${when(o.w)})`:''};
+const pastOf=s=>{const o=s&&[...past].find(([n])=>core(n)===core(s))?.[1];return o&&['찾음','손상','표본'].includes(o.t)?o:null};
+const cutT=c=>!c?'자름':c==='제거'||c==='적출'?c+'함':c+'에서 자름';
+const cutL=k=>all(k).filter(x=>x.v.k&&'fd'.includes(x.v.s)).map(x=>`${x.n}(${[x.v.d,cutT(x.v.c)].filter(Boolean).join(', ')})`).join(', ');
+const varL=k=>all(k).filter(x=>x.v.z&&'fd'.includes(x.v.s)).map(x=>x.n+suffix(x.v)).join(', ');
+const core=n=>n.toLowerCase().replace(/ (muscle|\(.*\))/g,'').trim();
+const side=x=>(x.v.d?x.v.d+' ':'')+x.n;
+// 못 끝낸 이어받은 일은 구조물 이름이 맞는 파트로, 없으면 첫 파트로
+const left=k=>S.prev.filter(x=>x.r&&x.r!=='완료').filter(x=>{const t=x.t.toLowerCase();let own=null;for(const q of S.on)for(const[,gs]of layout(q))for(const g of gs)for(const[n]of items(q,g))if(!own&&t.includes(core(n)))own=[q,n];if(!own)return k===S.on[0];const v=P(own[0]).st[own[1]];return own[0]===k&&!(v&&('nw'.includes(v.s)||v.u))}).map(x=>x.t.replace(/[.\s]+$/,''));
+const todo=k=>{const l=all(k),to={Supine:'Prone에서 ',Prone:'Supine에서 '}[S.pose.at(-1)]||'다음 자세에서 ',j=(f)=>l.filter(f).map(side).join(', '),a=j(x=>x.v.u&&'fd'.includes(x.v.s)),n=j(x=>x.v.s==='n'),w=j(x=>x.v.s==='w');return[a&&a+' 정리 마무리',n&&n+' 다시 찾기',...left(k),w&&to+w+' 확인'].filter(Boolean)};
+const story=k=>{const l=all(k),A=[],Z=[],ok=x=>'fd'.includes(x.v.s);
+ for(const[,gs]of layout(k))for(const g of gs){const f=items(k,g).filter(([n])=>'fd'.includes(P(k).st[n]?.s||'-')).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);if(f.length)A.push(`${g.n}에서 ${f.slice(0,3).join(', ')}${f.length>3?` 등 ${f.length}개 구조물`:''} 확인함.`)}
+ const c=cutL(k);if(c)A.push(`${c}.`);
+ const n=l.filter(x=>x.v.s==='n').map(side),d=l.filter(x=>x.v.s==='d').map(x=>x.n+suffix(x.v)),u=l.filter(x=>ok(x)&&x.v.u).map(side);
+ if(d.length)Z.push(`손상된 구조물은 ${d.join(', ')}임.`);if(n.length)Z.push(`찾지 못한 구조물은 ${n.join(', ')}임.`);if(u.length)Z.push(`${u.join(', ')}의 정리는 덜 끝남.`);
+ return shift==='오후조'?[A.join(' '),Z.join(' ')].filter(Boolean):[[...A,...Z].join(' ')].filter(Boolean)};
+function build(){const old=S;S=merge();try{
+ const[,m,d]=date.split('-').map(Number),B=[],li=(l,v='')=>`<li><b>${l}</b> ${typeof v==='string'?esc(v):v.h}</li>`,ul=a=>`<ul>${a.join('')}</ul>`;
+ B.push(`<h2>${m}/${d} ${shift}</h2>`,ul([li('작성자:',cfg.lead),li('자세와 Cadaver 상태:',[S.pose.join(' → '),S.poseNote].filter(Boolean).join('. ')),li('조교에게 확인받은 것, 지시받은 것:',S.ta),li('오전조 기록에서 이어받은 일과 처리 결과:',S.prev.filter(x=>x.r).map(x=>`${x.t.replace(/[.\s]+$/,'')} (${x.r})`).join(', '))]));
+ B.push('<p><b>배정 구조물</b></p>',`<table><thead><tr>${['이름','파트','배정 구조물','오늘 상태'].map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${S.assign.map(a=>`<tr>${[a.n,a.p,a.s,status(a)].map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+ for(const k of S.on){const l=all(k),o='fdnw';
+  B.push(`<h3>${esc(k)}</h3>`,`<p><b>담당:</b> ${esc(S.lead[k])}</p>`,'<p><b>해부 진행 상황</b></p>',ul(layout(k).filter(([z])=>z!=='Gluteal region'||l.some(x=>x.z===z)).map(([z])=>li(esc(z)+':',{h:l.filter(x=>x.z===z).sort((a,b)=>o.indexOf(a.v.s)-o.indexOf(b.v.s)).map(({n,b,v})=>{const c={f:'red',d:'red',w:'green'}[v.s];let h=esc(n+suffix(v));if(b)h=`<b>${h}</b>`;return c?`<span class="${c}" style="color:${c}">${h}</span>`:h}).join(', ')}))));
+  B.push('<p><b>특이사항 및 인수인계 내용</b></p>',ul([li('못 찾았거나 손상된 구조물:',l.filter(x=>'nd'.includes(x.v.s)).map(x=>x.n+`(${[x.v.d,x.v.m?.trim()||{n:'못 찾음',d:'손상'}[x.v.s]].filter(Boolean).join(', ')})`).join(', ')),li('자르거나 적출한 것과 위치:',cutL(k)),li('변이 또는 표본 상태:',varL(k)),li('다음 날 오전조가 이어서 할 일:',num(todo(k)))]));
+  for(const t of[...story(k),...lines(P(k).line)])B.push(`<blockquote>${esc(t)}</blockquote>`)}
+ B.push('<p><b>마무리</b></p>',ul([li('적출한 장기와 떼어낸 조직의 보관 위치:',S.keep),li('질문이나 도움이 필요한 것:',S.ask),li('구두 인계와 인계받은 사람:',S.hand),li('Tip:',S.tip),li('사진:')]));
+ return B.join('')}finally{S=old}}
+// 저장이 안 되는 사람이 보낼 글
+const plain=()=>{const L=[`[인수인계 ${date}] ${me}`,`맡은 파트: ${S.role}`,`자세: ${[S.pose.join(' → '),S.poseNote].filter(Boolean).join('. ')}`];
+ for(const[k,g]of chosen()){const t=items(k,g).map(([n])=>[n,P(k).st[n]]).filter(x=>x[1]?.s).map(([n,v])=>`${n}: ${[{f:'찾음',d:'손상',n:'못 찾음',w:'다음 자세'}[v.s],v.d,v.k&&cutT(v.c),v.u&&'덜 끝남',v.z&&'변이',v.m].filter(Boolean).join(', ')}`);L.push(`\n<${g.n}>`,...(t.length?t:['-']))}
+ const a=mineA();if(a)L.push(`\n배정(${a.s}): ${S.st||'-'}`);if(S.line)L.push(`덧붙일 말: ${S.line}`);return L.join('\n')};
+
+const inp=(f,ph='')=>`<input class="t" id="i-${f}" data-f="${f}" aria-label="${esc(ph||f)}" placeholder="${esc(ph)}" value="${esc(S[f])}">`,area=(f,ph='')=>`<textarea class="t" id="i-${f}" data-f="${f}" aria-label="${esc(ph||f)}" placeholder="${esc(ph)}">${esc(S[f])}</textarea>`;
+const btn=(a,on,t,c='')=>`<button class="${c}" data-a="${esc(a)}" aria-pressed="${!!on}">${esc(t)}</button>`;
+const idOf=(k,g,n)=>[k,g,n].join('|');
+const rows=()=>chosen().flatMap(([k,g])=>items(k,g).map(([n])=>({k,g:g.n,n,v:P(k).st[n]||{},id:idOf(k,g.n,n)})));
+const card=(r,h)=>`<div class="c"><span>${esc(r.n)}</span>${h}</div>`;
+const sts=r=>`<div class="b">${[['n','못 찾음'],['d','손상'],['w','다음 자세']].map(([s,t])=>btn(`st|${s}|${r.id}`,r.v.s===s,t)).join('')}</div>`;
+const CUT=['Origin','중간','Insertion','제거','적출'];
+function steps(){
+ const L=[{id:'who',t:!KEY?'받은 링크로 다시 들어와 주세요':cfg.roster.length?'누구인가요?':'불러오는 중',h:()=>!cfg.roster.length?'':`<div class="l">${roster().map(a=>btn('me|'+a.n,a.n===me,a.n,'o')).join('')}</div><h2>날짜</h2><input class="t" type="date" id="date" aria-label="날짜" value="${date}">`,ok:()=>!!me,need:1}];
+ if(!me)return L;
+ L.push({id:'role',t:'맡은 파트는?',h:()=>inp('role','왼쪽 gluteal region'),ok:()=>S.role.trim(),need:1},
+ {id:'pose',t:'카데바 자세는?',h:()=>`<div class="l">${['Supine','Prone'].map(p=>btn('pose|'+p,S.pose.includes(p),S.pose.length>1&&S.pose.includes(p)?`${S.pose.indexOf(p)+1}. ${p}`:p,'o')).join('')}</div><h2>상태</h2>${inp('poseNote','특이한 점')}`,ok:()=>S.pose.length||S.poseNote},
+ {id:'where',t:'오늘 본 부위는?',h:()=>parts().map(k=>`<h2>${esc(k)}</h2><div class="l">${groups(k).map(g=>btn(`grp|${k}|${g.n}`,S.grp[k]?.includes(g.n),g.n,'o')).join('')}</div>`).join(''),ok:()=>chosen().length});
+ for(const[k,g]of chosen())L.push({id:'g|'+k+'|'+g.n,t:`${g.n}에서 찾은 것은?`,h:()=>`<div class="l">${items(k,g).map(([n])=>{const v=P(k).st[n];return`<label class="o"><input type="checkbox" class="${had(n)?'was':''}" data-c="${esc(idOf(k,g.n,n))}" ${v?.s==='f'||v?.s==='d'?'checked':''}><span>${esc(n)}</span></label>`}).join('')}</div><div class="add"><input class="t" id="add" aria-label="구조물 추가" placeholder="구조물 추가"><button data-a="${esc('add|'+k+'|'+g.n)}">추가</button></div>`,ok:()=>items(k,g).some(([n])=>'fd'.includes(P(k).st[n]?.s||'-'))});
+ if(chosen().length){
+  L.push({id:'bad',t:'못 찾았거나 손상된 것은?',h:()=>`<input class="t" type="search" id="q" aria-label="구조물 검색" placeholder="구조물 검색" value="${esc(q)}"><div class="l" id="badl" style="margin-top:12px">${bad()}</div>`,ok:()=>rows().some(r=>'ndw'.includes(r.v.s||'-'))});
+  const f=()=>rows().filter(r=>'fd'.includes(r.v.s||'-'));
+  if(f().length)L.push({id:'cut',t:'자르거나 적출한 것은?',h:()=>`<div class="l">${f().map(r=>card(r,`<div class="b">${CUT.map(c=>btn(`ct|${c}|${r.id}`,r.v.k&&r.v.c===c,c)).join('')}</div>`)).join('')}</div>`,ok:()=>f().some(r=>r.v.k)});
+  L.push({id:'more',t:'더 적을 것은?',h:()=>`${area('line','덧붙일 말')}<div class="l" style="margin-top:12px">${rows().filter(r=>r.v.s).map(r=>card(r,`<div class="b">${['왼쪽','오른쪽','양쪽'].map(d=>btn(`sd|${d}|${r.id}`,(r.v.d||sideOf(S.role))===d,d)).join('')}${'fd'.includes(r.v.s)?btn('fl|u|'+r.id,r.v.u,'덜 끝남')+btn('fl|z|'+r.id,r.v.z,'변이'):''}</div><input class="t" data-m="${esc(r.id)}" aria-label="${esc(r.n)} 메모" placeholder="메모" value="${esc(r.v.m)}">`)).join('')}</div>`,ok:()=>S.line?.trim()||rows().some(r=>r.v.u||r.v.z||r.v.m||r.v.d)})}
+ const a=mineA();if(a){const r=rows().find(x=>core(x.n)===core(a.s)&&'fd'.includes(x.v.s||'-'));if(!r)L.push({id:'mine',t:`${a.s} 찾았나요?`,h:()=>{const cur=S.st||pastOf(a.s)?.t;return`<div class="l">${['찾음','못 찾음','아직','표본'].map(t=>btn('mine|'+t,cur===t,t,'o')).join('')}</div>`},ok:()=>S.st||pastOf(a.s)})}
+ if(me===cfg.lead){if(S.prev.length)L.push({id:'prev',t:'이어받은 일은?',h:()=>`<div class="l">${S.prev.map((x,i)=>`<div class="c"><span>${esc(x.t)}</span><div class="b">${['완료','진행 중','못 함'].map(r=>btn(`pr|${i}|${r}`,x.r===r,r)).join('')}</div></div>`).join('')}</div>`,ok:()=>S.prev.some(x=>x.r)});
+  L.push({id:'ta',t:'조교가 확인하거나 지시한 것은?',h:()=>area('ta'),ok:()=>S.ta.trim()},
+  {id:'last',t:'마무리',h:()=>`<h2>보관 위치</h2>${inp('keep')}<h2>구두 인계, 받은 사람</h2>${inp('hand')}<h2>질문</h2>${inp('ask')}<h2>Tip</h2>${inp('tip')}`,ok:()=>S.keep||S.hand||S.ask||S.tip})}
+ L.push({id:'end',t:'',h:end,ok:()=>1});return L}
+const bad=()=>{const t=q.trim().toLowerCase();return rows().filter(r=>t?r.n.toLowerCase().includes(t):r.v.s!=='f'&&(r.v.s||!had(r.n))).map(r=>card(r,sts(r))).join('')};
+function end(){const ok=sent==='answers/'+aid()&&!queue.size&&!busy,wait=!ok&&sent!=='x';
+ if(me!==cfg.lead)return`<h1 tabindex="-1">${ok?'보냈어요':wait?'보내는 중':'보내지 못했어요'}</h1>${ok||wait?'':`<div class="l">${btn('retry',0,'다시 보내기','o')}${btn('copy',0,'답 복사','o')}</div><pre style="white-space:pre-wrap;font:inherit;font-size:15px">${esc(plain())}</pre>`}`;
+ const M=merge();return`<h1 tabindex="-1">${M.people.length}명 답함</h1><div class="l">${roster().map(a=>{const p=M.people.find(p=>p.name===a.n);return`<div class="o" style="cursor:default"><span style="flex:1">${esc(a.n)}</span><span style="color:var(--sub);font-size:15px">${p?esc(p.done?p.role:'작성 중'):'아직'}</span></div>`}).join('')}</div><div id="doc">${build()}</div>`}
+
+function render(move){const L=steps();let i=L.findIndex(x=>x.id===step);if(i<0){i=Math.max(0,L.findIndex(x=>x.id==='where'));step=L[i].id}const c=L[i],[,m,d]=date.split('-').map(Number);
+ $('m').className=c.id==='end'&&me===cfg.lead?'wide':'';$('m').innerHTML=(c.t?`<h1 tabindex="-1">${esc(c.t)}</h1>`:'')+c.h();
+ $('back').style.visibility=i?'':'hidden';$('top').textContent=me&&i?me:`${m}/${d}`;$('bar').value=i/(L.length-1||1);foot(c);
+ if(move){scrollTo(0,0);$('m').querySelector('h1')?.focus({preventScroll:true})}}
+const foot=c=>{c??=steps().find(x=>x.id===step);const n=$('next'),e=c.id==='end',ok=c.ok();n.hidden=e;n.disabled=!ok&&!!c.need;n.className=ok||c.need?'':'skip';n.textContent=ok||c.need?'다음':'건너뛰기'};
+const go=d=>{const L=steps(),i=L.findIndex(x=>x.id===step)+d;if(!L[i])return;step=L[i].id;q='';if(me)store.set('hcpos:'+lkey(),step);if(step==='end'){S.done=true;save();clearTimeout(timer);if(db)flush()?.then(()=>me===cfg.lead&&step==='end'&&remote())}render(1)};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);$('top').onclick=()=>{step='who';render(1)};
+const cell=id=>{const[k,,n]=id.split('|');return[P(k).st,n]};
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]');if(!t)return;const[a,x,...r]=t.dataset.a.split('|'),id=r.join('|');
+ if(a==='me'){pick(x);const p=store.get('hcpos:'+lkey());step=p&&p!=='who'&&steps().some(s=>s.id===p)?p:'role';render(1);return}
+ if(a==='retry'){sent='';push();clearTimeout(timer);flush();render();return}
+ if(a==='copy'){try{await navigator.clipboard.writeText(plain());say('복사됨')}catch{const s=getSelection(),g=document.createRange();g.selectNodeContents($('m').querySelector('pre'));s.removeAllRanges();s.addRange(g);say('길게 눌러 복사')}setTimeout(()=>say(''),2500);return}
+ if(a==='pose')S.pose=S.pose.includes(x)?S.pose.filter(p=>p!==x):[...S.pose,x];
+ if(a==='grp'){const g=S.grp[x]||[];S.grp[x]=g.includes(id)?g.filter(y=>y!==id):[...g,id]}
+ if(a==='mine')S.st=S.st===x?'':x;
+ if(a==='pr')S.prev[x].r=S.prev[x].r===id?'':id;
+ if(a==='st'){const[o,n]=cell(id),v=o[n];if(v?.s===x)delete o[n];else o[n]={...v,s:x}}
+ if(a==='ct'){const[o,n]=cell(id),v=o[n];if(v.k&&v.c===x){v.k=false;v.c=''}else{v.k=true;v.c=x}}
+ if(a==='sd'){const[o,n]=cell(id);o[n].d=o[n].d===x?'':x}
+ if(a==='fl'){const[o,n]=cell(id);o[n][x]=!o[n][x]}
+ if(a==='add')addItem(x,id);
+ S.done=false;save();const f=t.dataset.a;render();[...document.querySelectorAll('[data-a]')].find(b=>b.dataset.a===f)?.focus({preventScroll:true})});
+const addItem=(k,g)=>{const el=$('add'),know=new Set(groups(k).flatMap(y=>items(k,y).map(z=>z[0].toLowerCase())));for(const n of el.value.replace(/\|/g,' ').split(',').map(y=>y.trim()).filter(Boolean))if(!know.has(n.toLowerCase())){P(k).add.push({g,n});P(k).st[n]={s:'f'}}};
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.c){const[o,n]=cell(t.dataset.c);if(t.checked)o[n]={...o[n],s:'f'};else delete o[n];S.done=false;save();foot()}
+ if(t.id==='date'&&t.value){date=t.value;const n=me;me='';S=null;others={};before();if(n)pick(n);step='who';render();remote()}});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.f){S[t.dataset.f]=t.value;S.done=false;save();foot()}
+ if(t.dataset.m){const[o,n]=cell(t.dataset.m);o[n].m=t.value;S.done=false;save();foot()}
+ if(t.id==='q'){q=t.value;$('badl').innerHTML=bad()}});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.target.tagName!=='INPUT')return;if(e.target.id==='add'){e.target.nextElementSibling.click();setTimeout(()=>$('add')?.focus())}else if(e.target.dataset.f&&!$('next').disabled&&step!=='last')go(1)});
+document.addEventListener('visibilitychange',()=>{if(!db)return;if(document.hidden){if(queue.size){clearTimeout(timer);flush()}}else if(!queue.size&&!busy)remote()});
+{const c=store.get('hccfg:'+KEY);if(c)useCfg(c)}
+before();render();if(db)remote();
+}
+</script></body></html>
